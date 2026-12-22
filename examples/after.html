@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project search</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { color: #17233b; background: #eef1f7; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 38rem; margin: 2rem auto; padding: 0 1rem; }
+    .panel { background: white; border: 1px solid #c7d1e2; border-radius: 12px; padding: 1.25rem; }
+    h1 { margin: 0 0 1.25rem; font-size: 1.75rem; line-height: 1.2; letter-spacing: -.04em; }
+    label { font-weight: 600; }
+    .controls { display: flex; align-items: flex-start; gap: .5rem; margin-top: .375rem; }
+    input, button, summary { min-height: 44px; font: inherit; border-radius: 6px; }
+    input { width: 100%; min-width: 0; flex: 1; padding: .5rem .75rem; border: 1px solid #8796b1; color: inherit; }
+    details { position: relative; }
+    button, summary { color: #193e87; cursor: pointer; font-weight: 600; }
+    summary { display: flex; align-items: center; gap: .375rem; list-style: none; white-space: nowrap; padding: .5rem .75rem; background: #edf2ff; border: 1px solid #b9caeb; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: ""; width: 5px; height: 5px; transform: rotate(45deg); border: solid currentColor; border-width: 0 1.5px 1.5px 0; }
+    .menu { position: absolute; right: 0; top: calc(100% + .25rem); min-width: 10rem; padding: .25rem; border: 1px solid #b9caeb; border-radius: 8px; background: white; }
+    button { border: 0; padding: .5rem .75rem; background: #edf2ff; }
+    .menu button { display: block; width: 100%; text-align: left; background: white; }
+    .menu button[aria-pressed="true"], .menu button:hover { background: #edf2ff; }
+    :focus-visible { outline: 3px solid #2b60c1; outline-offset: 2px; }
+    .results { border-top: 1px solid #d9e0ec; margin-top: 1.375rem; padding-top: 1rem; }
+    h2 { font-size: .875rem; margin: 0; }
+    .empty { padding: 1.75rem 0 1rem; text-align: center; }
+    .empty p { overflow-wrap: anywhere; font-size: 14px; color: #475569; margin: 0; }
+    #clear { margin-top: .625rem; }
+    .project { display: flex; align-items: center; justify-content: space-between; padding: .875rem 0 0; }
+    .badge { color: #155146; background: #e2f3ed; border-radius: 5px; padding: .125rem .5rem; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="panel" aria-labelledby="heading">
+    <h1 id="heading">Project search</h1>
+    <label for="query">Search projects</label>
+    <div class="controls">
+      <input type="search" id="query" value="Atlas">
+      <details id="filter">
+        <summary>Archived</summary>
+        <div class="menu" aria-label="Project status">
+          <button type="button" id="all" aria-pressed="false">All statuses</button>
+          <button type="button" id="archived" aria-pressed="true">Archived</button>
+        </div>
+      </details>
+    </div>
+    <section class="results" aria-labelledby="count">
+      <h2 id="count" aria-live="polite">0 projects</h2>
+      <div class="empty" id="empty">
+        <p id="empty-message">No archived projects match “Atlas”</p>
+        <button type="button" id="clear">Clear filters</button>
+      </div>
+      <div class="project" id="atlas" hidden><strong>Atlas</strong><span class="badge">Active</span></div>
+    </section>
+  </section>
+</main>
+  <script>
+    const query = document.getElementById('query');
+    const filter = document.getElementById('filter');
+    const all = document.getElementById('all');
+    const archived = document.getElementById('archived');
+    const atlas = document.getElementById('atlas');
+    const empty = document.getElementById('empty');
+    const count = document.getElementById('count');
+    let archivedOnly = true;
+
+    function updateResults() {
+      const term = query.value.trim();
+      const hasMatch = !archivedOnly && 'atlas'.includes(term.toLowerCase());
+      count.textContent = hasMatch ? '1 project' : '0 projects';
+      atlas.hidden = !hasMatch;
+      empty.hidden = hasMatch;
+      filter.querySelector('summary').textContent = archivedOnly ? 'Archived' : 'Filters';
+      const scope = archivedOnly ? ' archived' : '';
+      document.getElementById('empty-message').textContent = term
+        ? `No${scope} projects match “${term}”`
+        : `No${scope} projects`;
+      document.getElementById('clear').hidden = !archivedOnly;
+    }
+
+    function setFilter(value) {
+      archivedOnly = value;
+      all.setAttribute('aria-pressed', String(!value));
+      archived.setAttribute('aria-pressed', String(value));
+      filter.open = false;
+      filter.querySelector('summary').focus();
+      updateResults();
+    }
+
+    all.addEventListener('click', () => setFilter(false));
+    archived.addEventListener('click', () => setFilter(true));
+    query.addEventListener('input', updateResults);
+    document.getElementById('clear').addEventListener('click', () => setFilter(false));
+  </script>
+</body>
+</html>

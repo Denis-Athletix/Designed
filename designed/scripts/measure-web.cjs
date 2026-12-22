@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+
+const fs = require('node:fs/promises')
+const { existsSync } = require('node:fs')
+const { createRequire } = require('node:module')
+const path = require('node:path')
+const { setTimeout: delay } = require('node:timers/promises')
+const { exploreStates } = require('./explore-web-states.cjs')
+
+const DEFAULT_SIZES = '320x640,768x1024,1280x800'
+const FIXTURE_ORIGIN = 'http://designed.invalid'
+const NAVIGATION_TIMEOUT = 15_000
+const MEASUREMENT_TIMEOUT = 5_000
+const PRIMARY_ACTION_TOLERANCE = 2
+
+const help = `Usage: node measure-web.cjs [options] <local HTML file or HTTP(S) URL>
+
+Run the Designed probe in fresh Chromium contexts. Use trusted inputs.
+The command writes JSON to stdout and errors to stderr.
+
+  --sizes <WxH,...>             Default: ${DEFAULT_SIZES}
+  --scheme <light|dark|both>    Default: light
+  --selector <CSS selector>    Limit findings to this scope
+  --min-target <CSS pixels>    Default: 24
+  --limit <count>              Default: 500 inspected elements
+  --wait-for <CSS selector>    Wait for a visible element before measuring
+  --primary-selector <CSS>     Identify one visible primary action in both states
+  --compare-with <file|URL>    Measure the second state at the same sizes and schemes
+  --explore-states             Explore native states in a trusted local .html or .htm fixture
+  --executable <path>          Use an installed Chromium or Chrome binary
+  -h, --help                   Show this help
+
+Local fixtures use an offline HTTP origin. Relative assets may load from
+the fixture's directory and its subdirectories. Remote pages use live networking.
+State exploration disables page JavaScript and cannot be combined with --compare-with.
+Playwright or playwright-core and a compatible browser must already be installed.
+`
+
+class RunnerError extends Error {}
+
+function parse(args) {
+  const known = new Set([
+    'sizes', 'scheme', 'selector', 'min-target', 'limit', 'wait-for', 'executable',
+    'primary-selector', 'compare-with', 'explore-states',
+  ])
+  const options = Object.create(null)
+  let input
+  let positionalOnly = false
+
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index]
+    if (!positionalOnly && argument === '--') {
+      positionalOnly = true
+    } else if (!positionalOnly && argument.startsWith('-')) {
+      if (argument === '-h' || argument === '--help') return { help: true }
+
+      const equals = argument.indexOf('=')
+      const name = argument.slice(2, equals < 0 ? undefined : equals)
+      if (!argument.startsWith('--') || !known.has(name)) {
+        throw new RunnerError('Unknown option. See --help.')
+      }
+      if (Object.hasOwn(options, name)) throw new RunnerError(`Use --${name} only once.`)
+
+      if (name === 'explore-states') {
+        if (equals >= 0) throw new RunnerError('Use --explore-states without a value.')
+        options[name] = true
+        continue
+      }
+
+      const value = equals < 0 ? args[++index] : argument.slice(equals + 1)
+      if (!value?.trim() || (equals < 0 && value.startsWith('--'))) {
+        throw new RunnerError(`Provide a value for --${name}.`)
+      }
+      options[name] = value
+    } else {
+      if (input) throw new RunnerError('Provide exactly one local file or HTTP(S) URL.')
+      input = argument
+    }
+  }
+  if (!input?.trim()) throw new RunnerError('Provide a local file or HTTP(S) URL. See --help.')
+
+  const sizes = (options.sizes ?? DEFAULT_SIZES).split(',').map(size => {
+    const match = /^(\d+)x(\d+)$/.exec(size.trim())
+    const dimensions = match?.slice(1).map(Number)
+    if (!dimensions?.every(value => value >= 1 && value <= 10_000)) {
+      throw new RunnerError('Use --sizes WxH,... with dimensions from 1 to 10000.')
+    }
+    const [width, height] = dimensions
+    return { width, height }
+  })
+  const scheme = options.scheme ?? 'light'
+  if (!['light', 'dark', 'both'].includes(scheme)) {
+    throw new RunnerError('Use --scheme light, dark, or both.')
+  }
+  const minTarget = options['min-target'] === undefined ? undefined : Number(options['min-target'])
+  if (minTarget !== undefined && (!Number.isFinite(minTarget) || minTarget < 0)) {
+    throw new RunnerError('Use a nonnegative number for --min-target.')
+  }
+  const limit = options.limit === undefined ? undefined : Number(options.limit)
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+    throw new RunnerError('Use a positive integer for --limit.')
+  }
+  const primarySelector = options['primary-selector']
+  const compareWith = options['compare-with']
+  const explore = options['explore-states']
+  if (explore && (/^https?:/i.test(input.trimStart()) || !/\.html?$/i.test(input))) {
+    throw new RunnerError('--explore-states requires a local HTML fixture.')
+  }
+  if (explore && (primarySelector || compareWith)) {
+    throw new RunnerError('--explore-states cannot be combined with --primary-selector or --compare-with.')
+  }
+  if (Boolean(primarySelector) !== Boolean(compareWith)) {
+    throw new RunnerError('Use --primary-selector and --compare-with together.')
+  }
+
+  return {
+    input, sizes, schemes: scheme === 'both' ? ['light', 'dark'] : [scheme],
+    probeOptions: { selector: options.selector, minTarget, limit, primarySelector },
+    compareWith, explore,
+    waitFor: options['wait-for'],
+    executablePath: options.executable && path.resolve(options.executable),
+  }
+}
+
+function loadChromium() {
+  const fromCwd = createRequire(path.join(process.cwd(), '_designed.cjs'))
+  const loaders = [fromCwd, require]
+  const binDir = path.dirname(process.execPath)
+  const globalRoots = [path.resolve(binDir, '../lib/node_modules'), path.join(binDir, 'node_modules')]
+  const modules = ['playwright', 'playwright-core']
+  try {
+    for (const load of loaders) {
+      for (const name of modules) {
+        if (load.resolve.paths(name)?.some(root => existsSync(path.join(root, name, 'package.json')))) {
+          return load(name).chromium
+        }
+      }
+    }
+    for (const root of globalRoots) {
+      for (const name of modules) {
+        const entry = path.join(root, name)
+        if (existsSync(path.join(entry, 'package.json'))) return require(entry).chromium
+      }
+    }
+  } catch {
+    throw new RunnerError('Could not load the installed Playwright package.')
+  }
+  throw new RunnerError('Playwright or playwright-core is required. See --help.')
+}
+
+async function attempt(message, operation) {
+  try {
+    return await operation()
+  } catch {
+    throw new RunnerError(message)
+  }
+}
+
+function withDeadline(operation, milliseconds) {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out')), milliseconds)
+  })
+  return Promise.race([operation, timeout]).finally(() => clearTimeout(timer))
+}
+
+async function fixtureFile(root, name) {
+  const file = await fs.realpath(path.resolve(root, name))
+  const relative = path.relative(root, file)
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error('Path is outside fixture directory')
+  }
+  if (!(await fs.stat(file)).isFile()) throw new Error('Path is not a file')
+  return file
+}
+
+async function resolveInput(input) {
+  if (/^https?:\/\//i.test(input)) {
+    return attempt('Use a valid HTTP(S) URL.', () => ({ url: new URL(input).href }))
+  }
+
+  return attempt('Could not read the local fixture in its directory.', async () => {
+    const absolute = path.resolve(input)
+    const root = await fs.realpath(path.dirname(absolute))
+    const name = path.basename(absolute)
+    await fixtureFile(root, name)
+    return { root, url: `${FIXTURE_ORIGIN}/${encodeURIComponent(name)}` }
+  })
+}
+
+async function routeFixture(context, source, explore) {
+  let documentServed = false
+  const assetTypes = new Set(['stylesheet', 'image', 'font', 'media'])
+  const fixturePolicy = [
+    "sandbox allow-same-origin", "default-src 'none'", "script-src 'none'",
+    "frame-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
+    "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:",
+    "media-src 'self' data:",
+  ].join('; ')
+  await context.route('**/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== FIXTURE_ORIGIN || !['GET', 'HEAD'].includes(request.method())) {
+      await route.abort()
+      return
+    }
+    const documentRequest = request.resourceType() === 'document'
+    if (explore) {
+      if (documentRequest ? documentServed || url.href !== source.url : !assetTypes.has(request.resourceType())) {
+        await route.abort()
+        return
+      }
+      if (documentRequest) documentServed = true
+    }
+    try {
+      const file = await fixtureFile(source.root, `.${decodeURIComponent(url.pathname)}`)
+      const headers = explore && documentRequest ? { 'content-security-policy': fixturePolicy } : undefined
+      await route.fulfill({ path: file, headers })
+    } catch {
+      await route.abort()
+    }
+  })
+}
+
+async function waitForFixtureLayout(page) {
+  await page.waitForLoadState('load', { timeout: NAVIGATION_TIMEOUT })
+  const deadline = Date.now() + 2_000
+  do {
+    // A synchronous layout read starts any font loads needed for the fixture.
+    // The isolated browser may suppress callbacks scheduled by the page.
+    const loaded = await withDeadline(page.evaluate(() => {
+      document.documentElement.getBoundingClientRect()
+      return document.fonts.status === 'loaded'
+    }), MEASUREMENT_TIMEOUT)
+    if (loaded) return true
+    await delay(50)
+  } while (Date.now() < deadline)
+  return false
+}
+
+async function measure(browser, source, options, viewport, scheme, expression, explorationExpression) {
+  const context = await attempt('Could not create the Chromium context.', () => browser.newContext({
+    viewport,
+    colorScheme: scheme,
+    offline: Boolean(source.root),
+    serviceWorkers: source.root ? 'block' : 'allow',
+    ...(options.explore && { javaScriptEnabled: false, acceptDownloads: false }),
+  }))
+  try {
+    if (source.root) await routeFixture(context, source, options.explore)
+    const page = await context.newPage()
+    const response = await attempt('Navigation failed or timed out.', () => page.goto(source.url, {
+      waitUntil: 'domcontentloaded',
+      timeout: NAVIGATION_TIMEOUT,
+    }))
+    if (options.waitFor) {
+      await attempt('The --wait-for selector was invalid or did not become visible.', () =>
+        page.waitForSelector(`css=${options.waitFor}`, { state: 'visible', timeout: NAVIGATION_TIMEOUT }))
+    }
+    const fontsReady = await attempt('The page did not reach a measurement frame.', () =>
+      options.explore ? waitForFixtureLayout(page) :
+      withDeadline(page.evaluate(async () => {
+        await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2_000))])
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        return document.fonts.status === 'loaded'
+      }), MEASUREMENT_TIMEOUT))
+    const result = await attempt('The probe failed. The scope selector must be valid and match an element.', () =>
+      withDeadline(page.evaluate(expression), MEASUREMENT_TIMEOUT))
+    if (explorationExpression) {
+      result.stateExploration = await attempt('Native fixture state exploration failed or timed out.', async () => {
+        const evidence = await withDeadline(page.evaluate(explorationExpression), MEASUREMENT_TIMEOUT)
+        if (page.url() !== source.url) throw new Error('The fixture document changed')
+        return evidence
+      })
+    }
+    return {
+      ...result,
+      scheme,
+      requestedWidth: viewport.width,
+      requestedHeight: viewport.height,
+      httpStatus: source.root ? null : response?.status() ?? null,
+      fontsReady,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+const unverified = reason => ({ status: 'unverified', reason })
+
+function actionSample(run) {
+  if (!run) return unverified('measurement-unavailable')
+  if (run.httpStatus >= 400) return unverified('http-error')
+  if (!run.fontsReady) return unverified('fonts-pending')
+  return run.primaryAction
+}
+
+function comparePrimaryActions(initial, comparison) {
+  const first = actionSample(initial)
+  const second = actionSample(comparison)
+  const result = { status: 'unverified', tolerance: PRIMARY_ACTION_TOLERANCE, first, second }
+  if (first.status !== 'measured' || second.status !== 'measured') return result
+  if (['width', 'height', 'scrollX', 'scrollY', 'devicePixelRatio'].some(key =>
+    initial.viewport[key] !== comparison.viewport[key])) {
+    return { ...result, reason: 'viewport-mismatch' }
+  }
+  const round = number => Math.round(number * 100) / 100
+  const x = round(second.rect.x - first.rect.x)
+  const y = round(second.rect.y - first.rect.y)
+  const distance = round(Math.hypot(x, y))
+  return {
+    ...result,
+    status: distance > PRIMARY_ACTION_TOLERANCE ? 'shifted' : 'stable',
+    delta: { x, y, distance },
+  }
+}
+
+async function main() {
+  const options = parse(process.argv.slice(2))
+  if (options.help) {
+    process.stdout.write(help)
+    return
+  }
+  const source = await resolveInput(options.input)
+  const comparison = options.compareWith && await resolveInput(options.compareWith)
+  const probe = await attempt('Could not read the sibling probe.js.', () =>
+    fs.readFile(path.join(__dirname, 'probe.js'), 'utf8'))
+  const expression = probeOptions => `(${probe.trim()})(${JSON.stringify(probeOptions)})`
+  const initialExpression = expression(options.probeOptions)
+  const explorationExpression = options.explore &&
+    `(${exploreStates})(${probe.trim()}, ${JSON.stringify(options.probeOptions)})`
+  const comparisonExpression = comparison && expression({
+    primaryOnly: true, primarySelector: options.probeOptions.primarySelector,
+  })
+  const chromium = loadChromium()
+  const bundled = chromium.executablePath()
+  const executablePath = options.executablePath ?? (existsSync(bundled) ? bundled : undefined)
+  const browser = await attempt('Could not launch Chromium. Check the installed browser or use --executable.', () =>
+    chromium.launch({ executablePath, headless: true, timeout: NAVIGATION_TIMEOUT }))
+
+  const runs = []
+  try {
+    for (const viewport of options.sizes) {
+      for (const scheme of options.schemes) {
+        const run = await measure(browser, source, options, viewport, scheme, initialExpression, explorationExpression)
+        if (comparison) {
+          const second = await measure(browser, comparison, options, viewport, scheme, comparisonExpression)
+            .catch(() => null)
+          run.primaryActionComparison = comparePrimaryActions(run, second)
+          delete run.primaryAction
+        }
+        runs.push(run)
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+  process.stdout.write(`${JSON.stringify({ runs }, null, 2)}\n`)
+}
+
+main().catch(error => {
+  const message = error instanceof RunnerError ? error.message : 'Could not complete the measurement.'
+  process.stderr.write(`measure-web: ${message}\n`)
+  process.exitCode = 1
+})

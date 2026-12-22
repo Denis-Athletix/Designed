@@ -1,0 +1,128 @@
+# Interaction controls
+
+## Navigation within a view
+
+### TAB-01 — Selection, focus, and overflow
+
+- **When** — Tabs switch among related panels in the same view.
+- **Avoid** — Wrapping a tab strip where the selected indicator becomes ambiguous, hiding more tabs with no overflow cue, or running a slow request every time an arrow key moves focus.
+- **Do** — Keep the active tab in view and distinguish selection from keyboard focus. Allow horizontal scrolling with a visible overflow cue, or provide a labeled compact selector when the strip no longer fits. Keep one tab in the tab order. Support arrow keys within the strip, Home and End to reach its ends, and Tab to leave the group. If panel activation is slow, use Enter or Space to activate the focused tab. Keep surrounding controls stable while the panel loads.
+- **Verify** — Open the last tab on a narrow screen with long labels. Traverse the strip by keyboard, activate a slow panel, and check that the tab name, selected state, and visible panel agree.
+
+### PAGE-01 — Position, loading, and return
+
+- **When** — Users browse a paged list or load additional results in batches.
+- **Avoid** — Displaying only unlabeled arrows, shifting rows under a user as they load, or appending indefinitely above a footer users need.
+- **Do** — Show the current page and total when known, or the loaded count and whether more results are available. Use a clear Load more action when users need a stopping point or access to the footer. Keep existing rows in place while loading and show a clear end state. For shareable lists, put the page or stable cursor in the URL. On return from a detail view, restore both the loaded items and the previously opened row when possible.
+- **Verify** — Open a result several pages deep and go back. Refresh and open a shared page URL. Check pending, failed, and final-page states, including continued access to the footer.
+
+### FILTER-01 — Applied values and result updates
+
+- **When** — Filters change which items appear in a result list or grid.
+- **Avoid** — Hiding applied values inside a closed filter panel, requiring users to scroll to the top of long results to see or change their filters, or silently reverting filters after refresh. Keep readable results available while they update.
+- **Do** — Show removable applied values next to the results and offer Clear all when several can be active. On long result views, keep the filter controls and applied values reachable from the current scroll position. Use available space to choose between persistent controls and a compact trigger that makes active filters apparent and exposes their values. Keep fixed controls clear of content and keyboard focus. Show option counts only if they reflect the current query and other constraints. Keep the previous results visible during a refresh and mark them as updating. If a mobile panel stages multiple changes, distinguish draft values and show the matching count on Apply when it is available. Store shareable filter state in the URL.
+- **Verify** — Apply and remove individual values, including on mobile. Deep in long results, find the active values and revise or clear them without first returning to the top. Check reachability by touch and keyboard where supported. Check that closing the panel does not apply drafts, an older response cannot replace a newer one, and Back and refresh restore the applied state.
+
+## Menus and commands
+
+### PICKER-01 — Option menus that fit and stay usable
+
+- **When** — A compact picker opens a list of options from a trigger.
+- **Avoid** — Clipping options at the edge, closing after each multi-select choice, or disabling an option without explaining how to make it available.
+- **Do** — Give the trigger a label and visible open state. Use native selection when it meets the requirements. For custom popups, flip or resize within the viewport and allow the options to scroll. Support keyboard movement, selection and Escape, and restore focus to the trigger. Offer filtering for long or hard-to-scan lists. Keep a multi-select open while users choose and expose the selected count. Explain prerequisites for unavailable choices in accessible text.
+- **Verify** — Open near every viewport edge, at increased zoom and with the on-screen keyboard visible. Find a long-list option by typing, select several values, then dismiss and reopen using the keyboard.
+
+### COMMAND-01 — Searchable commands and execution feedback
+
+- **When** — A command palette combines actions, pages, or recent items.
+- **Avoid** — Mixing indistinguishable commands and destinations, running a different item after results reorder, or requiring a shortcut just to open the palette.
+- **Do** — Provide a visible entry and focus the query on open. Group by intent where helpful and identify the matching text or context. Keep the active row visible and predictable during updates. Show the selected action and its shortcut when supported. Use arrow keys to move, Enter to run, and Escape to dismiss. Acknowledge slow execution or failure and preserve the query on recoverable errors.
+- **Verify** — Open by pointer and keyboard, type quickly across a delayed result update, and run the highlighted command. Check recovery from a failed action and focus restoration on close.
+
+### MENU-01 — Context actions and submenu navigation
+
+- **When** — Actions apply to the particular object or row a user invokes.
+- **Avoid** — Clipping the menu, listing unrelated actions together, or requiring right-click for a necessary action.
+- **Do** — Place actions near the target and reposition the menu within the available bounds. Group related actions and distinguish risky ones. Supply an accessible trigger for keyboard and touch. For nested menus, keep the submenu open while the pointer moves diagonally toward it. Support arrow keys and appropriate typeahead. Close the innermost submenu on Escape and restore focus to its parent.
+- **Verify** — Open near each edge. Reach the same action by touch, keyboard and pointer. Move diagonally into a submenu and dismiss each level by keyboard.
+
+### TOOLTIP-01 — Optional help that stays readable
+
+- **When** — A control needs a short supplementary hint.
+- **Avoid** — Hiding required instructions or errors in hover-only text, flashing tips during pointer travel, or putting actions inside a tooltip.
+- **Do** — Provide required information directly. Show the hint on focus and after a short delay on hover. Position it beside its trigger, flip or shift it at an edge, and allow the pointer to move onto it without losing it. Keep it available while focus or hover remains and support Escape. Use a separate help control when touch users need the same detail. Use a popover for interactive help.
+- **Verify** — Open by keyboard and hover, move onto the tooltip, and dismiss with Escape. Check narrow edges and enlarged text. Confirm that all required information remains available on touch.
+
+## Editing and persistence
+
+### EDIT-01 — Inline editing and commit behavior
+
+- **When** — Users edit a small value while keeping surrounding content in view.
+- **Avoid** — Making editable text discoverable only by hover, shifting nearby content on edit, or discarding a draft after a failed save.
+- **Do** — Provide a visible edit affordance or an explicit edit mode. Match the read and edit states in size and position where possible. Use Enter to commit a single-line value and Escape to cancel. Make click-away behavior predictable. Require an explicit save when accidental edits carry meaningful consequences. On failure, retain the draft and give a retry or correction.
+- **Verify** — Edit and cancel by keyboard, then save by pointer. Try clicking away and simulate a rejected edit. Check the error, saved value, retained draft and focus.
+
+### EDIT-02 — Temporary live preview
+
+- **When** — Users can see the effect of a proposed edit or choice before committing it.
+- **Avoid** — Treating a preview as a saved change or leaving the preview in effect after cancellation.
+- **Do** — Make the temporary state clear while showing the effect in context. Provide a clear action to apply or save the change. Let users cancel and restore the last committed value and its visible effect. When users dismiss the preview without applying it, restore the committed state or clearly retain the proposal as a draft they can revisit.
+- **Verify** — Preview a different value and confirm that the persisted result remains unchanged. Cancel and check that the old value and its effect return. Try dismissing without applying. Then preview and apply a change, reopen the editor, and confirm that the new value persists.
+
+### SAVE-01 — Autosave status and draft protection
+
+- **When** — Edits save in the background without an explicit Save action.
+- **Avoid** — Reporting Saved before persistence succeeds, writing every keystroke, or overwriting a newer edit with a stale response.
+- **Do** — Save after a short typing pause. Distinguish pending edits, saving, saved, offline and failed states as applicable. Retain drafts during retry and reconnect. When offline editing is supported, save pending changes locally and distinguish local retention from server sync. Detect concurrent changes and merge safely or surface the conflict. Warn on exit only when changes could be lost.
+- **Verify** — Type during a slow save, disconnect and reconnect, and edit the same record in two sessions. Confirm the final persisted text and status after reopening.
+
+### SETTING-01 — Scope, effects, and reset
+
+- **When** — Users configure personal, workspace or device preferences.
+- **Avoid** — Making shared and personal settings look interchangeable, concealing restart or delayed effects, or requiring a reset of every preference to undo one change.
+- **Do** — Show who or what each setting affects and when it takes effect. Put important consequences next to the control before activation. Group by user task and make large settings areas searchable with links to results. Where defaults are meaningful, show changed values and allow a local reset. Explain restrictions on settings controlled by an administrator.
+- **Verify** — Find a setting by its purpose, change it at the intended scope, then reset it. Check save feedback, permissions and any delayed effect.
+
+### COPY-01 — Clipboard content and confirmation
+
+- **When** — A button copies a specific value to the clipboard.
+- **Avoid** — Showing success before the write completes or copying presentation characters that break the value when pasted.
+- **Do** — Name the value being copied when the target is unclear. Copy the intended string, including any meaningful line breaks. On success, show a brief visible confirmation and announce it without moving focus. On failure, explain the problem and offer manual copying when possible.
+- **Verify** — Paste the copied value into its intended destination, repeat the action, and simulate denied clipboard access. Confirm that only a successful write announces success.
+
+## Pointer and touch interactions
+
+### HOVER-01 — Actions available across input methods
+
+- **When** — Controls are revealed when the pointer hovers over a card, list item, or toolbar.
+- **Avoid** — Requiring a simulated first hover tap, hiding the main action on touch, or exposing invisible controls in the keyboard sequence.
+- **Do** — Keep essential actions visible or available from a persistent named trigger. Treat hover as an enhancement for devices that support it. Reveal relevant controls on keyboard focus as well, without repositioning the item. Verify access to the same actions via direct controls or an overflow menu on touch.
+- **Verify** — Use a coarse pointer, then a keyboard, then a mouse. Confirm that the first intentional tap works and no control disappears while it has focus.
+
+### SPLIT-01 — Resizing and reopening panes
+
+- **When** — A movable divider controls the width of adjacent panes.
+- **Avoid** — Making a thin decorative line the full hit target, permitting unusably narrow slivers, or restoring a saved width that clips the current viewport.
+- **Do** — Give the divider a larger interaction area, a resize cursor, and an accessible name and value. Clamp widths to usable bounds. Keep dragging active when the pointer leaves the handle. If collapsing is available, provide a clear reopen control and restore the last usable width. Support keyboard resize increments and adapt persisted widths to the available window.
+- **Verify** — Drag beyond both bounds, cancel a drag, resize by keyboard, collapse and reopen, then reload at a smaller width.
+
+### SWIPE-01 — Reveal, commit, and recover
+
+- **When** — A horizontal swipe reveals or invokes a row action.
+- **Avoid** — Firing an action during a tentative reveal, triggering actions during vertical scrolling, or assigning irreversible operations to an unconfirmed gesture.
+- **Do** — Use a short gesture to reveal labeled actions and a clearly signaled longer threshold only for safe or reversible actions. Commit on release. Keep direction consistent with the product and its platform. Make every action available from a visible control or menu. Supply undo after a reversible full swipe.
+- **Verify** — Scroll diagonally, release below the commit threshold, cross it then retreat, and commit deliberately. Check the equivalent menu action and undo.
+
+### DRAG-01 — Drop preview and equivalent actions
+
+- **When** — Users drag items to reorder, group, or move them.
+- **Avoid** — Making users guess the target, shifting the destination at release, or requiring drag as the only way to move an item.
+- **Do** — Signal pickup and show the intended destination before release. In ordered lists, indicate the insertion position and reserve space when it prevents a jump. Mark unavailable targets with a reason. Provide cancellation and a keyboard-accessible Move or reorder action. After a reversible move, offer undo with the item and destination identified.
+- **Verify** — Reorder a long list, move between groups, cancel, and attempt an invalid drop. Use the equivalent action by keyboard and confirm that ordering and focus stay correct.
+
+### REFRESH-01 — Pull threshold and stable results
+
+- **When** — A touch list supports pull-to-refresh at its top edge.
+- **Avoid** — Reloading on a short pull, clearing existing rows during refresh, or inserting new items so that the visible row jumps.
+- **Do** — Show pull progress and indicate the threshold before release. Trigger only after release past the threshold and ignore repeat gestures while a refresh is pending. Keep existing content available and preserve the current reading position, or offer a way to reveal new items when they arrive above it. Provide an explicit refresh action where refresh is needed.
+- **Verify** — Release on both sides of the threshold. Simulate slow refresh, repeated pulls, and failure. Confirm that existing results remain accessible and the explicit action has matching feedback.

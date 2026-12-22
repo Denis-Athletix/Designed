@@ -1,0 +1,159 @@
+# Measurements
+
+Measure relevant rendered checks during a UI review or verification when tools and evidence are available within scope. Use the original screen rule to decide which measurements matter. Use the authorized viewport, theme, content, and interaction state. Follow explicit no-code constraints. When a measurement is unavailable, complete the visual review and state the evidence gap.
+
+## Rendered web page
+
+Use [the web runner](../scripts/measure-web.cjs) for trusted HTML fixtures and authorized HTTP(S) pages that a fresh Chromium context can render. It needs Node.js 18 or later, an installed Playwright or playwright-core package, and a compatible Chromium browser. Use `--executable` when pointing to an installed browser. Run from the skill directory so the script paths resolve.
+
+```sh
+node scripts/measure-web.cjs --help
+node scripts/measure-web.cjs --sizes 320x640,1280x800 --scheme both \
+  --selector main --wait-for main /path/to/trusted-fixture/index.html
+```
+
+The runner opens a fresh browser context per size and scheme. Local fixtures run at an offline HTTP origin with relative assets inside the fixture directory. Remote pages use live networking. Use `--wait-for` when an element marks the intended state. A visible element, loaded fonts, and completed layout frames give a sample of that state. Verify the rendered content and state before drawing conclusions.
+
+For a screen that requires an authorized existing browser session, use [the same read-only probe](../scripts/probe.js) if the browser tool supports page evaluation and the task allows it. Evaluate its function against the active document with `{ selector, minTarget, limit }` as needed. Leave the session and page state untouched. Use position-based locators and numeric evidence from the result. Keep private text, credentials, and page data out of output. Skip login actions. If the intended authenticated state is unavailable, record the gap and verify it when accessible.
+
+The runner writes one JSON object with a `runs` array. Each run includes the viewport, scheme, horizontal page overflow, and measured elements. Read `httpStatus` to identify error responses and `fontsReady` to see whether fonts were loaded at measurement time. Read `inspected` and `truncated` before making a coverage claim. If needed, narrow the selector to inspect a specific region. When saving or reading a large result, use a bounded summary. For example, if `jq` is available, pipe the runner's stdout to this filter.
+
+```sh
+jq '.runs[] | {
+  requestedWidth, requestedHeight, scheme, httpStatus, fontsReady, inspected,
+  truncated, pageOverflowX,
+  flagged: ([.measurements[] | select(.flags | length > 0) | {selector, flags, rect}] | .[:10])
+}'
+```
+
+Compare rendered rectangles and computed styles for spacing, wrapping, overflow, clipping, and control size. Geometry is in CSS pixels. Use the nearest-control distance and overlap as cues and verify the actual interaction area. Treat contrast ratios as estimates for supported color layers. Check any missing ratio's reason and inspect the rendered background. Use screenshots or direct inspection for layered backgrounds, canvas, embedded frames, and shadow DOM when accessible. Use interaction checks for focus, keyboard access, and target behavior.
+
+- **SURFACE-01** — Inspect `reviewSignals.nestedRadii` when directly nested surfaces should read as one group. For visible, painted parent and child surfaces, the probe checks corners with equal adjacent insets within measurement tolerance. It flags an inner radius more than 2 CSS pixels from the expected radius after subtracting the inset. It skips unsupported radii such as percentages and elliptical corners, transformed surfaces, and pill shapes. Confirm the intended relationship and the rendered corner before proposing a change.
+- **SCREEN-03** — Inspect `reviewSignals.headingWrap` for headings whose last line contains one word of 1–5 graphemes after a line with multiple words. The probe skips explicit HTML breaks such as `<br>` and `<wbr>`. Check fit and meaningful breaks at the rendered width before proposing a change.
+
+### Native states in offline fixtures
+
+Use `--explore-states` during a [State Coverage Audit](states.md) when a trusted local HTML fixture represents an in-scope component. The flag accepts only a local `.html` or `.htm` file. It disables page JavaScript and child frames in the offline context. Run comparisons separately with `--primary-selector` and `--compare-with`.
+
+```sh
+node scripts/measure-web.cjs --sizes 320x640,1280x800 \
+  --explore-states /path/to/trusted-fixture/index.html
+```
+
+Read `stateExploration` in each run. Disclosure traces sample geometry through expansion and collapse. Only the expanded step includes `scrollRegions`. Check `probeTruncated` on that step. The runner skips named disclosure groups.
+
+Field traces sample focus, geometry, and native validity in eligible empty text and email inputs and textareas. The `invalid` and `corrected` steps label attempted synthetic samples. Read `validity.valid` and `empty` for the actual result, which can vary with constraints such as `pattern` or `maxlength`. Check the `restored` flag on the final step of each trace.
+
+Use `inspected`, `skipped`, `truncated`, and `limitations` to qualify coverage. The runner inspects up to 500 elements or the smaller `--limit`, with up to 12 traces per run.
+
+These samples support rendered UI checks within the fixture. Verify app validation, field input handling, submissions, recovery, and other UX transitions through the authorized running interface or an authorized app test environment.
+
+### Scroll regions
+
+Read `reviewSignals.scrollRegions` for internal regions with vertical overflow that allow scrolling. Each candidate includes `clientWidth`, `clientHeight`, and `contentHeight` in CSS pixels.
+
+- **UX-10** — Use `scrollableAncestorSelector` to locate an enclosing internal scroll region. The document scroller is excluded. Verify independent scrolling, scroll handoff at both ends, and access to content and actions using the relevant inputs.
+- **UX-11** — Compare the client box with the usable area after accounting for sticky bars and other overlapping controls. For a detected collection, compare `firstRecordHeight`, `typicalRecordHeight`, and `largestRecordHeight` with the client height. `noCompleteItemFits` is true if none of the detected records fits by height and false if at least one does. Check whether a representative record and its actions fit together at a normal scroll position. For prose or a region without a reliably detected collection, `recordCount` is zero and the record heights and fit result are null.
+- **UX-12** — Compare the collapsed and expanded states at the same size. Recheck record fit, new overflow, and nested scrolling after layout settles. Observe the expansion itself to verify focus and access to controls.
+- **UX-13** — Compare how much space records occupy and how much remains after headers and secondary controls. Recheck representative content at supported widths, constrained heights, and increased text sizes.
+- **UX-14** — Use the geometry of the open detail to assess its reading and action space. Walk through entry and return to verify that decision context, reading position, and focus carry through as appropriate.
+
+### Repeated separation
+
+- **SLOP-16** — Read `reviewSignals.repeatedDividers` for sibling dividers and single horizontal borders that appear to be painted. Inspect the group boundary and its rows to see whether the rules mark meaningful divisions or compete with the content.
+- **SLOP-17** — Read `reviewSignals.repeatedFrames` for sibling surfaces with a painted border on all four sides. Check whether the frames help identify separate objects or break the reading order within one group.
+- **SLOP-18** — Read `reviewSignals.redundantSeparation` for a four-sided border accompanied by a distinct fill or an outer shadow. Check what each cue communicates in the rendered state. `borderSideCount`, `fillDelta`, and `shadowCount` describe the detected cues. `fillDelta` estimates the difference between colors.
+
+The repeated groups include a parent selector, a count of at least three matching siblings, and selectors for the first three. Confirm the appearance against the actual background and in each relevant state. Styled dividers, frames, and shadows can support grouping, selection, focus, or navigation. Report a finding only when the rendered evidence shows a concrete effect on the task or reading order.
+
+The signals use structural selectors and numeric measurements. An empty array means the probe produced no candidate within its scope and supported cases.
+
+### Primary action position
+
+For BUTTON-01, compare the position of one primary action across rendered states with `--primary-selector` and `--compare-with`. Use a selector that matches one visible target in each document. The target can lie outside `--selector`. The first document receives the full report. The second supplies the comparison sample.
+
+```sh
+node scripts/measure-web.cjs --sizes 320x640,1280x800 \
+  --primary-selector 'button[type="submit"]' \
+  --compare-with /path/to/after.html /path/to/before.html
+```
+
+Read `primaryActionComparison` on each run. The runner compares viewport-relative top-left positions at matching viewport and scroll geometry. A distance greater than 2 CSS pixels reports `shifted`. Examine both rectangles and the measured displacement to determine whether the movement disrupts the task. If the comparison is `unverified`, check its reason or the reason on the affected sample. The comparison samples settled states. Observe the live transition to verify focus, timing, and whether the action stays usable during an update.
+
+## Native macOS window
+
+Use [the macOS runner](../scripts/measure-macos.swift) to read geometry from the Accessibility (AX) tree of an authorized running app. Run from the skill directory on a local macOS desktop with Swift, the macOS SDK, and Accessibility access for the host that runs Swift. If the tools or access are unavailable, inspect the visible interface or an authorized screenshot and state which checks remain unverified.
+
+```sh
+swift scripts/measure-macos.swift --help
+swift scripts/measure-macos.swift --pid "$test_pid" --list-windows
+swift scripts/measure-macos.swift --pid "$test_pid" --window "$window_index"
+```
+
+Identify the test process and set `test_pid` to its verified PID. You can use `--bundle-id` with an exact, unique running bundle identifier in place of `--pid`. Prefer the verified PID when test and regular instances share an identifier. Match the listed bounds to the visible test window in the intended state. Use its zero-based index for `window_index`. If the match is ambiguous, resolve it within the authorized session before measuring. List windows again after changes that can reorder them. The runner reads AX attributes without interacting with the app.
+
+Use the window-relative `windowRect` for comparisons within a window and `screenRect` for placement on screen. Both use top-left coordinates in points. App layout rectangles may use a different origin or describe a different region. AppKit can expose an AX frame larger than the `NSView` frame, such as one extra point per edge. Compare the actual bounds for each control. Screenshot coordinates use backing pixels or scaled image pixels. Compare with AX only when the capture origin, crop, and scale are known and the screenshot shows the same window and state.
+
+Check `coverage.truncated`, `missingFrames`, and `unreadableBranches` before reporting what the sample covers. Raise `--limit` if the element count caused truncation. Use `--role AXButton` to report only buttons while keeping the same traversal scope. For large reports, pipe the output to a bounded summary when `jq` is available.
+
+```sh
+jq '{window, coverage, flagged: ([.measurements[] | select(.flags | length > 0)
+  | {path, role, windowRect, flags}] | .[:10])}'
+```
+
+Match measured roles and positions to visible controls. Hidden or offscreen nodes can be present, and inaccessible controls can be absent. SwiftUI can merge multiple views into one AX element. Verify visual gaps, alignment, wrapping, and clipping in the rendered window. Check actual hit areas and focus through authorized interactions.
+
+Use peer gaps and edge offsets, overlap flags, and frame sizes as cues. Peer comparisons cover enabled controls in the same scroll area and surface whose frames fit within known bounds. Supply `--min-target` in points only when the applicable product or input criteria define a minimum. Repeat measurements after the window settles at each relevant size and state. Compare equivalent controls by role and visible position because AX paths can change between runs.
+
+## iOS Simulator viewport
+
+Use [the iOS runner](../scripts/measure-ios.py) on an explicitly authorized, booted simulator. Open the intended test state in the foreground. Run from the skill directory on macOS with Python 3, Xcode, and a trusted local AXe executable. The runner reads the foreground accessibility tree and verifies its process ID against the exact bundle identifier you provide. Use non-sensitive test data. AXe accessibility strings are processed transiently in memory. Save only the sanitized geometry report.
+
+The runner looks for AXe in this order. It checks `--axe PATH`, then `DESIGNED_AXE`, then searches the shell path for `axe`. It can also use AXe bundled with a local XcodeBuildMCP installation. If XcodeBuildMCP was installed through `npx`, locate a cached binary with this command. Verify its package origin before passing its path explicitly.
+
+```sh
+find "$HOME/.npm/_npx" -path '*/node_modules/xcodebuildmcp/bundled/axe' -type f
+```
+
+Set `test_udid` to the authorized simulator UUID and `test_bundle` to the exact test app bundle identifier. Set `axe_path` to the verified executable path if using an explicit path.
+
+```sh
+python3 scripts/measure-ios.py --help
+python3 scripts/measure-ios.py --udid "$test_udid" --bundle-id "$test_bundle" \
+  --axe "$axe_path" --list-windows
+python3 scripts/measure-ios.py --udid "$test_udid" --bundle-id "$test_bundle" \
+  --axe "$axe_path" --window 0 --min-target 44 --role Button --limit 500
+```
+
+The runner exposes the foreground app's composite viewport as synthetic index `0`. Confirm its bounds against the visible test state. Omit `--role` to inspect all reported roles. Use `--min-target` only when the applicable criteria define a minimum in points. Check `coverage.truncated`, `missingFrames`, and `unreadableBranches` before reporting coverage. Raise `--limit` for a truncated sample when possible. When `jq` is available, pipe the JSON output to this filter for a bounded view.
+
+```sh
+jq '{surface, window, coverage, flagged: ([.measurements[] | select(.flags | length > 0)
+  | {path, role, windowRect, flags}] | .[:10])}'
+```
+
+Use `windowRect` for comparisons relative to the composite viewport and `screenRect` for placement on screen. Coordinates start at the top left and use points. Compare against screenshot pixels only when you know the capture origin, crop, and scale. Confirm gaps, alignment, clipping, wrapping, safe areas, and keyboard occlusion in the rendered view.
+
+SwiftUI can expose several views as one element. Offscreen nodes may appear, and some visible views may have no reported frame. Use target sizes, overlaps, and peer gaps as cues. Check `coverage.unknownHittability` and verify the effective hit area through authorized touch checks. Repeat the sample at the relevant scroll position, keyboard state, orientation, and Dynamic Type size after layout settles. Match elements by visible position and role because paths can change.
+
+If simulator measurement is unavailable or the issue requires a physical device, inspect the authorized device or a supplied screenshot. State which geometry or interaction checks remain unverified.
+
+## Screenshot
+
+Use [the image tool](../scripts/measure-image.py) for visible colors and geometry in supplied screenshots. It needs Python 3 and Pillow.
+
+```sh
+python3 scripts/measure-image.py --help
+python3 scripts/measure-image.py /path/to/screenshot.png --scale 2 \
+  --contrast 48,56,60,56 --box 40,48,140,48 --box 196,48,140,48 --row 50
+```
+
+Coordinates start at the top-left and use image pixels. Set `--scale` only when the image pixels per layout unit are known. With a scale of 2, an 80 image pixel width maps to 40 layout units. Keep units in image pixels when the scale is unknown. The JSON gives color samples and ratios, box dimensions, signed gaps and edge offsets for adjacent requested boxes, and pixel runs along requested rows or columns. A negative signed gap means the boxes overlap along that axis. Use solid foreground and background pixels for contrast. Check sample alpha, anti-aliasing, color profile, and any scaling or compression that could affect the result.
+
+Screenshots support visible spacing, alignment, and color comparisons. Use the live interface to verify effective hit areas, layout behind the crop, focus behavior, or other states.
+
+## Report and recheck
+
+Use thresholds and flags to find candidates. Confirm each issue against the relevant rule, the rendered state, and its user impact. Include the location, viewport or image scale, state, measured value, unit, and comparison beside the finding. State uncertainty when the measurement depends on incomplete coverage, a fallback font, or approximate geometry.
+
+For rechecks, use the same scope, dimensions, theme, state, and units as the original finding. Compare the before and after values when both are available. Attach corroborating measurements to the existing finding and report each distinct issue once.

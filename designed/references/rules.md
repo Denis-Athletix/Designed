@@ -1,0 +1,465 @@
+# Interface rules
+
+Use **When** to choose a rule. Identify the concrete problem under **Avoid**, propose the correction under **Do**, and apply **Verify** to the resulting design. Adapt optional treatments to the product's components, design tokens, viewports, and English locale. Use [Commerce](commerce.md) for product grids, shopping carts, and checkout.
+
+## Pricing section
+
+### PRICE-01 — Plan cards and detailed comparison
+
+- **When** — Users need to compare prices and key differences across plans.
+- **Avoid** — Long feature lists that bury the price, billing period, or main differences.
+- **Do** — Lead with the price and billing period. Keep the plan purpose, key differences, and material terms in each card. Group the remaining features in a detailed comparison table.
+- **Verify** — Compare plans at narrow and wide viewports. Confirm that readers can find a feature and identify which plans include it.
+
+### PRICE-02 — Billing periods and savings
+
+- **When** — A plan offers monthly and annual billing or displays annual savings.
+- **Avoid** — Showing a discounted monthly equivalent by itself, leaving stale prices after a period change, or crossing out an unsupported comparison price.
+- **Do** — Display the selected period, the actual charge, and any verified savings together. Label monthly equivalents and annual charges separately. For example, use “$10 per month, billed at $120 per year” for a plan with those terms. Update all billing labels and amounts together.
+- **Verify** — Switch periods in both directions. Check currency, period, amounts, and savings against the plan terms. For a 12-payment monthly baseline, subtract the annual charge from 12 monthly payments.
+
+### PRICE-03 — Plan emphasis and action labels
+
+- **When** — Plan cards lead to different actions or emphasize a recommended plan.
+- **Avoid** — Giving sign-up, trial, and sales contact buttons the same “Get started” label. Avoid badges that compete with the price and button, and claims the plan terms cannot support.
+- **Do** — Label the next step, such as “Start for free,” “Start free trial,” or “Contact sales.” If the product recommends a plan, emphasize one plan, for example with an integrated label and border. Use “Most popular” only when usage data supports it. Check cancellation, trial, and payment-card claims against the plan terms.
+- **Verify** — Match each label to its action or destination. Check the claims and make sure secondary actions remain visible.
+
+## Individual pricing card
+
+### CARD-01 — Plan name, terms, and action
+
+- **When** — Users need to scan a plan's price, benefits, and next step in one card.
+- **Avoid** — Giving the badge, name, price, details, and action equal visual weight or scattering related terms.
+- **Do** — Group the name and badge at the top, price and benefits in the middle, and the cancellation note and action at the bottom. Consider an inset surface, contrast, or a soft shadow to emphasize the middle. A wide left-to-right card can place its primary action at the lower right when that fits the reading order.
+- **Verify** — Check reading order, contrast, and wrapping at target widths and in supported themes. Confirm that the price and action stand out while secondary terms stay readable. Test the button's action.
+
+## Mobile sign-in
+
+### SIGNIN-01 — Choice of sign-in method
+
+- **When** — A mobile sign-in screen offers multiple methods or a choice between sign-in and account creation.
+- **Avoid** — Duplicating routes, showing provider icons without names, or burying a preferred method under the credential form.
+- **Do** — Give each method one clear entry point. Put connected providers first if the product prioritizes provider sign-in. Keep registration clear. Consider “Sign in with email” to reveal the form if it suits the flow. Preserve password recovery, required legal links, and existing authentication settings.
+- **Verify** — Check each available method, registration, recovery, and access to legal information in a test environment. If a button reveals the email form, test the reveal and resulting focus.
+
+### SIGNIN-02 — Mobile placement
+
+- **When** — Sign-in actions must stay reachable on small screens and with the keyboard open.
+- **Avoid** — Oversized branding, decorative containers, or generic greetings that push actions out of view or under the keyboard.
+- **Do** — Keep copy short and stack actions. Consider positioning the action group lower when it fits the viewport. Keep the brand, actions, and legal links readable. Respect safe areas and allow scrolling when space is tight.
+- **Verify** — On a small viewport, check the screen with the keyboard closed and open. Verify access to actions, scrolling, and visible focus.
+
+## Age input
+
+### AGE-01 — Readable value and precise selection
+
+- **When** — Users need to see and adjust a whole-year age precisely.
+- **Avoid** — A small or unlabeled readout, coarse movement between years, and drag-only controls.
+- **Do** — Give the number and unit clear prominence. Use tabular numerals. If a ruler suits the range, consider a centered marker over a horizontal scale with year ticks, longer five-year ticks, and decade labels. Provide an accessible way to change the age without dragging.
+- **Verify** — Check adjacent years, both bounds, and agreement between the marker and readout. Check “1 year old” and “21 years old” if the range includes them.
+
+### AGE-02 — Snapping after a drag
+
+- **When** — A draggable ruler selects a whole-year age.
+- **Avoid** — Resting between ticks, drifting past the bounds, or sending a value different from the readout.
+- **Do** — On release, snap to the nearest allowed whole year. For equally spaced ticks, use `x = centerX + (tickAge - currentAge) × step`, where `step` is the spacing between annual ticks. With a fixed marker, dragging the scale left increases the age. Treat inertia, blur, and sound as optional enhancements for approval.
+- **Verify** — Drag slowly and quickly in both directions. Compare the resting marker, readout, and submitted age. Test keyboard input and reduced motion.
+
+## SMS verification code entry
+
+### OTP-01 — Field states and recovery
+
+- **When** — Users need to enter an SMS code or recover from a failed or expired attempt.
+- **Avoid** — Hiding where the code was sent, rendering all field states alike, or conveying errors only with color.
+- **Do** — Use a brief heading such as “Enter the code.” Show the destination according to the product's privacy rules. Match digit slots to the configured length. Distinguish empty, focused, filled, and invalid states. Show text errors, keep “Resend code” available when allowed, and display wait or expiry information when reliable.
+- **Verify** — Inspect empty, partially filled, invalid, and expired states. Check focus visibility, error text, and when resend becomes available.
+
+### OTP-02 — Entry, paste, and submission
+
+- **When** — Users type, paste, or autofill a one-time SMS code.
+- **Avoid** — Single-digit-only paste, forced re-entry to correct one digit, and duplicate submissions.
+- **Do** — Support full-code paste and use platform SMS autofill where available. If fields are separate, advance on entry and allow earlier digits to be edited. Consider automatic submission if it fits the existing flow. Submit one complete value per attempt and allow edits after failure. Preserve verification and retry controls.
+- **Verify** — Test typing, paste, deletion, and correction. Check supported autofill and manual entry without it. Test successful and failed submissions in a test environment and reduced motion for any input animation.
+
+## Dashboard metrics
+
+Choose the display by the question the dashboard must answer. For a current total, start with DASH-01. For change over time, consider a line chart (DASH-03). For a share of the whole, see DASH-06. Consider aligned bars to compare quantities across categories. For any chart, apply DASH-08 to its scale, legends, and values.
+
+### DASH-01 — Current total
+
+- **When** — Users ask how many records or items exist now.
+- **Avoid** — Making a change arrow the focus or labeling a stale snapshot “Right now.”
+- **Do** — Lead with the current total for the selected scope. Use “Right now” only for current data. Show an “As of” date or time for a snapshot.
+- **Verify** — Match the value and freshness label to the data for the active filters. Confirm the UI distinguishes zero from unavailable data.
+
+### DASH-02 — Comparison with a baseline
+
+- **When** — Users ask what changed compared with a prior period or another cohort.
+- **Avoid** — A bare percentage or arrow with no baseline. Avoid comparing unequal windows or confusing percent change with percentage-point change.
+- **Do** — Show the current value and name the baseline, such as “Change from last week.” Choose comparable windows or cohorts. Identify the change as a count, percent, or percentage points.
+- **Verify** — Recalculate the change using the same metric and scope. Check units and direction. Use an unavailable state for relative change when the baseline is missing or zero.
+
+### DASH-03 — Trend over time
+
+- **When** — Users ask how a metric has moved over time.
+- **Avoid** — Using a single aggregate or change to show a pattern. Avoid unlabeled time windows and treating missing points as zero.
+- **Do** — Show an ordered time series, such as a compact line chart. Label the interval and window, such as “Daily sessions” and “Last 30 days,” when they match the data. Show missing values as gaps.
+- **Verify** — Match the point order, values, and intervals to the data. Check that gaps and zeros remain distinct and the window is readable.
+
+### DASH-04 — Progress toward a goal
+
+- **When** — Users ask how much of a time-bound goal is complete.
+- **Avoid** — Showing a percentage without a target or period. Avoid using progress alone to claim “On track.”
+- **Do** — Show the achieved value, target, and percentage reached. Label the goal period and include remaining time when known, such as “5 days left.” Consider a progress bar. Use “On track” only when a defined pace or forecast supports it.
+- **Verify** — Calculate the share with unrounded values for the same goal period. Check the deadline and any forecast claim. Test missing, reached, and exceeded targets.
+
+### DASH-05 — Threshold status
+
+- **When** — Users ask whether a metric meets a required level.
+- **Avoid** — Showing the value without the requirement or using color as the sole status indicator.
+- **Do** — Display the actual value, numeric requirement, and text status such as “Below target.” Consider a marker on a scale shared by the value and threshold.
+- **Verify** — Test values above, at, and below the threshold using the product's comparison rule. Confirm the units, marker, and status agree.
+
+### DASH-06 — Status mix
+
+- **When** — Users ask how items are distributed across statuses.
+- **Avoid** — Showing only an overall count or using unlabeled color segments. Avoid a part-to-whole chart for overlapping groups.
+- **Do** — Show the total and each status count or share. Use labels such as “Open,” “In progress,” and “Closed.” Consider a segmented bar for mutually exclusive statuses that make up one total.
+- **Verify** — Reconcile counts or shares with the same filtered total. Check rounding, unknown statuses, and an empty total. Confirm all parts are understandable without color.
+
+### DASH-07 — Definitions for unfamiliar metrics
+
+- **When** — Users need a definition to interpret a metric or abbreviation correctly.
+- **Avoid** — Leaving the term unexplained or offering a definition that appears only on pointer hover.
+- **Do** — Use plain language in the label where possible. Put essential context next to the value. For a brief supplemental definition, place a named information control next to the metric. Explain what the metric counts and, for a rate, what it is measured against.
+- **Verify** — Open the definition with keyboard and touch, and check hover where supported. Dismiss it and confirm the explanation matches the calculation and scope.
+
+### DASH-08 — Chart scales, series, and exact values
+
+- **When** — A chart encodes quantities or needs to support exact lookup as well as visual comparison.
+- **Avoid** — Unlabeled axes or units, truncated quantity bars, incompatible scales in comparable panels, or exact values available only on hover.
+- **Do** — Label the quantities, units, and intervals the chart uses. Start quantity bars at zero. Use consistent scales for charts intended for direct comparison. If a line chart uses a narrowed range to reveal variation, make the bounds clear. Identify series with direct labels where space allows or a clear legend. Pair color with another identifier such as a label, shape, or line pattern. Make exact values available through readable labels or an accessible data table. If using interactive details, make them available through keyboard and touch as well as pointer.
+- **Verify** — Compare plotted positions and displayed exact values with the underlying data for the active filters. Include zero, negative values, and outliers where applicable. Check that scales and series labels stay readable at target widths and that each series remains distinguishable without color. Retrieve an exact value with keyboard and touch, and confirm it is available to screen reader users.
+
+## Multi-record editing
+
+### BULK-01 — Selection scope, count, and actions
+
+- **When** — Users can edit records as a group or need to understand the scope of a selection before acting.
+- **Avoid** — Forcing one-record-at-a-time edits where grouped editing is supported. Avoid putting a bulk action beside an ambiguous selection or count.
+- **Do** — Provide labeled row selection controls and a count such as “3 transactions selected.” Offer “Edit selected” where supported and respect each record's edit permissions. Put eligible actions and “Clear selection” near the count. Give the header checkbox unchecked, mixed, and checked states for the current page. Activating a mixed header checkbox selects the remaining rows in that scope. If cross-page selection is available, make “Select all 247 matching records” a separate action and keep the count and selected IDs consistent when pages change.
+- **Verify** — Select, deselect, and clear several rows. Compare the count and eligible action targets with the selected record IDs. Test page and filter changes where supported. Select some rows, activate the mixed header checkbox, and select across pages if supported. Confirm filter changes never silently broaden the targets of a bulk action.
+
+### BULK-02 — Independent row expansion
+
+- **When** — A selectable table row can also show details.
+- **Avoid** — Coupling expansion and selection to one control or clearing the selection when users open details.
+- **Do** — Give “Show details” its own accessible control and expose its expanded state. Preserve selection as users expand and collapse rows.
+- **Verify** — Open and close selected and unselected rows with pointer and keyboard. Check that selected IDs, checkboxes, and the counter stay consistent.
+
+### BULK-03 — Context, drafts, and change counts
+
+- **When** — Users edit and review fields across several selected records before saving.
+- **Avoid** — Losing the record identity, dropping drafts when switching records, or counting repeated edits to a single field more than once.
+- **Do** — Keep selected records identifiable. Consider a side panel that leaves the original table visible. Track separate drafts by record and mark changed fields in text. Distinguish “Edit 3 transactions” from “3 fields changed across 2 transactions.” Remove a field from the change count when its value returns to the original.
+- **Verify** — Change two fields on one record and one on another, then switch between records. Change the same field again and restore its original value. Check drafts, field and record counts, and what save and cancel do.
+
+### BULK-04 — Actionable field errors
+
+- **When** — Validation fails for a field in a multi-record edit.
+- **Avoid** — A generic error that omits the record, field, and correction. Avoid losing other pending edits after a failed attempt.
+- **Do** — Identify the record and show the correction next to the field. Use “Enter a seat number such as 24A” if that matches the actual rule. Mark collapsed records with errors and make the affected field easy to reach. Preserve other drafts.
+- **Verify** — Trigger a known validation error in a test environment. Use the keyboard to find the affected field, correct it, and retry. Check that other pending edits remain intact.
+
+## Mobile navigation
+
+### NAV-01 — Header during browsing
+
+- **When** — A fixed mobile header takes space from product details or other content users scroll to read.
+- **Avoid** — Covering content throughout browsing or making menu, search, and cart hard to reach once the header leaves view.
+- **Do** — Consider hiding the header after purposeful downward scrolling and restoring it on upward scrolling. Keep it visible at the top, while it contains focus, and while its menu or search is open. Keep essential actions accessible.
+- **Verify** — Scroll in both directions, including short movements. Check that the header avoids flicker, layout jumps, and obscured content or focus. Test access to its controls with touch and keyboard.
+
+### NAV-02 — Visible destinations and secondary menu
+
+- **When** — Mobile users frequently switch among a small set of primary destinations that are hard to find in a hidden menu.
+- **Avoid** — Hiding every destination behind one icon or adding so many tabs that the labels and touch targets crowd each other.
+- **Do** — Consider visible bottom tabs for the highest-priority destinations. Give each tab a short text label. Put less frequent destinations in a labeled menu if needed. Account for the safe area and leave space below scrollable content. Mark the current destination with a cue beyond color and expose the current state to assistive technology.
+- **Verify** — Find representative primary and secondary destinations at the narrowest supported width. Test route selection, selected states, and whether the bar covers content or actions.
+
+## Loading and response
+
+### LOAD-01 — Placeholders for known content
+
+- **When** — A content view has a predictable layout and can take long enough to leave a noticeable gap.
+- **Avoid** — A blank view with no loading status, placeholders that move content, or hidden values while unrelated media loads.
+- **Do** — Show known text and values as soon as they are available. Reserve space for unresolved content, including images. Match shapes to the layout, such as a circle for an avatar and lines of different lengths for headings and body text. If shimmer fits the product, consider a subtle sweep in the reading direction. Provide a static reduced-motion state and expose the loading status. If regions load independently, keep the shell and available controls usable, then replace each placeholder as its region resolves.
+- **Verify** — Throttle the connection and compare the placeholder and loaded layouts at target widths. Check reduced motion and transitions to empty, error, and retry states. Delay or fail the images while text and values load. Check that known values are available before the images. Check that working regions stay usable and that late content cannot move an active control under a pointer or finger.
+
+### LOAD-02 — Immediate action acknowledgment
+
+- **When** — An action takes time to confirm, such as saving a preference or toggling a favorite.
+- **Avoid** — Leaving the action visually unchanged while it is pending or showing a final success the system cannot confirm.
+- **Do** — Acknowledge activation immediately. Show a pending state when confirmation matters. For a low-risk reversible action, consider updating the control and count optimistically. Reconcile the result with the server, and restore the previous state with a clear recovery message if the request fails. Prevent repeat submissions while one request is pending. If controls allow rapid reversible changes, ignore stale feedback and resolve pending state against the latest server-confirmed value.
+- **Verify** — Test slow success, failure, and repeated activation. Check that the final control state and count match the confirmed result for each case. If rapid changes are supported, delay the first response until after the second and confirm the displayed state reflects the latest confirmed choice.
+
+### LOAD-03 — Trustworthy progress
+
+- **When** — An interface shows progress for work that takes a noticeable amount of time.
+- **Avoid** — Fabricating a percentage, rushing to near completion with no measured basis, or showing completion while work remains.
+- **Do** — Use measured work or steps when available. Otherwise, show an indeterminate state. If transitions in a measured indicator feel abrupt, consider easing each advance while keeping the reported progress accurate. Show the current stage if it helps users understand what remains. Display an estimated time only when it has a reliable basis. If progress stalls or fails, show the known status and offer recovery such as retry or cancel where the operation supports it.
+- **Verify** — Test a slow or stalled step and a failed operation. Confirm reported progress reflects known work and completion appears only after success.
+
+## Dashboard overview
+
+### OVERVIEW-01 — Metric emphasis and scope
+
+- **When** — A dashboard overview supports a main task and presents metrics that matter at different levels.
+- **Avoid** — Giving every metric the same size and badge by default or spending the page heading on a greeting while hiding the data's scope.
+- **Do** — Give the task's lead metric more space or stronger typography. Use the space for a useful breakdown if available. Keep supporting metrics readable and use badges only for meaningful changes or statuses. Put the overview's purpose and relevant date range where users will see them.
+- **Verify** — Ask which metric answers the main task and inspect whether it stands out at target widths. Change the date range and confirm metric values, comparisons, and headings reflect their data scope.
+
+## Color and surfaces
+
+### COLOR-01 — Color roles and emphasis
+
+- **When** — Color treatments compete with the main action, metric, or data encoding.
+- **Avoid** — Assigning saturated backgrounds or gradients without a distinct role. Watch for differently styled navigation bars, competing icon fills, and large saturated panels that draw attention from their own actions.
+- **Do** — Use shared theme tokens across the header, navigation, and content. Give equivalent icons consistent treatment and keep the selected destination distinct. Use neutral and quieter structural surfaces. When a panel competes with its action, consider moving the accent from the panel to that action. Treat 60–30–10 as a rough comparison of visual weight. Preserve semantic colors, data encodings, and cues beyond color.
+- **Verify** — Compare which areas draw attention at reduced size or with a slight blur. In each supported theme, check contrast, selected navigation, status cues, and visibility of the priority element.
+
+### SURFACE-01 — Elevation and corner radius
+
+- **When** — Surface treatments and corner shapes help users recognize roles or distinguish overlapping layers.
+- **Avoid** — Giving inline controls and floating surfaces the same shadow, or applying one corner radius to elements of very different sizes without checking the result. Avoid stacked shadows, glows, blur, or glass treatments that obscure boundaries or imply the wrong layer. Avoid stacking separation cues such as a background change, extra spacing, a border, or a shadow when they repeat the same signal and compete with content.
+- **Do** — Use the product's elevation and radius tokens. Consider a soft shadow for an element that floats above content, such as a floating add button. For inline form or card controls, start with their existing surface treatment. Use the cues needed to show the boundary or layer. Combine them when they serve distinct purposes, such as showing elevation and visible focus. Preserve cues that identify controls and selected items. Choose radii for each component’s scale and role. For evenly inset nested surfaces with matching rounded outlines, use an inner radius close to the outer radius minus the inset, with a minimum of zero. Keep established shapes for pills, circles, or surfaces with intentionally distinct geometry.
+- **Verify** — Compare inline and floating controls in context and across supported themes. Inspect nested corners at different widths and translucent surfaces over representative backgrounds. Check that layers are clear and that corners and surface effects leave labels, borders, selection, and focus visible. At each shared boundary, check what the background, space, border, and shadow each communicate.
+
+## Registration and button feedback
+
+### REGISTER-01 — Account creation and alternatives
+
+- **When** — A registration form offers account creation alongside sign-in, provider, or guest options.
+- **Avoid** — Giving every route primary styling, labeling the main action “Submit,” or compressing touch targets to fit extra choices.
+- **Do** — Make the action that matches the form's intent easy to identify. Use an outcome label such as “Create account.” Group alternatives and give each a clear label, such as “Continue as guest.” Use the product's touch-target standard. If none exists, aim for a hit area at least 44 CSS pixels high and wide on the mobile web.
+- **Verify** — Match labels to destinations. Test each eligible route with keyboard and touch at a narrow viewport and check target sizes and spacing.
+
+### BUTTON-01 — Activation and state feedback
+
+- **When** — A button needs distinct feedback for hover, focus, activation, loading, or unavailability.
+- **Avoid** — Relying on hover alone, shifting nearby content on press, or making a pending action look available for another submission.
+- **Do** — Use visible focus and distinguish hover on devices that support it. Show immediate press feedback, such as a fill change. If the product supports motion, consider a subtle scale change or a brief decelerating ripple. Distinguish disabled and loading states while preserving the action's name and identifying pending work. When a prerequisite is unmet, explain it in visible text next to the action. For fixable form errors, consider keeping submission available to reveal the errors and focus the first affected field. Keep the primary action in a predictable relative position across loading, validation, and content changes. Use fixed placement only when the layout benefits from it. During submission, communicate busy status and preserve focus and button size.
+- **Verify** — Test hover, keyboard focus and activation, touch, pending, and disabled states. Check reduced motion, label readability, placement across states, and behavior during repeated activation. Attempt submission with a missing prerequisite and check that the correction is reachable without hover.
+
+## Tables and checkbox lists
+
+### TABLE-01 — Row actions and overflow
+
+- **When** — Repeated action controls crowd table rows or make the data hard to scan.
+- **Avoid** — Putting every action in each row at equal weight, or replacing labels with unexplained icons.
+- **Do** — Keep frequent actions directly available and group secondary actions in a row-specific “More actions” menu. Use recognizable icons with accessible names where space is tight. Add descriptive tooltips on hover and keyboard focus when useful. Keep menu item labels visible and retain existing safeguards for destructive actions. Leave a visible row menu trigger for touch and keyboard users.
+- **Verify** — At the narrowest supported width, find primary and secondary actions and confirm they target the intended row. Open and dismiss the menu by touch and keyboard, and check that focus returns to the trigger.
+
+### TABLE-02 — Compare rows when space changes
+
+- **When** — People compare table values across rows, over long lists, or at narrow widths.
+- **Avoid** — Losing column meaning while scrolling, removing sort controls on mobile or compressing every column until values are ambiguous.
+- **Do** — Keep headers in reach on long tables. Indicate the sorted column and direction visually and programmatically. Prioritize identity, comparison value and state according to the task. If stacking rows, keep comparable values aligned, label ambiguous fields and provide access to omitted details. Preserve a scrollable grid when comparing many columns is essential. Highlight meaningful differences between equivalent values. Keep units and baselines consistent, and explain any emphasis without relying on color alone.
+- **Verify** — Sort both ways, scroll beyond the first screen and compare two rows with long names at narrow width. Check that field meanings, sort order and omitted details remain available. Compare equal and different values and check that emphasis reflects the actual comparison.
+
+### CHECKBOX-01 — Placement alongside labels
+
+- **When** — A list mixes short labels, wrapped labels, or headings with descriptions.
+- **Avoid** — Changing the checkbox's side across equivalent rows or centering it beside a long body of text so its label is hard to identify.
+- **Do** — Use one placement across equivalent rows. Consider placing the checkbox before its label in the reading order. Center it against short single lines and align it near the heading or first line of multiline labels. Associate the control with its label and keep embedded links independently operable.
+- **Verify** — Inspect short and wrapped labels at narrow widths and enlarged text sizes. Toggle with the checkbox, label, and keyboard. Confirm that following a policy link does not change selection.
+
+## Touch targets
+
+### TOUCH-01 — Tap areas and scroll gestures
+
+- **When** — Users tap small icons, checkboxes, or cards, especially in crowded or scrollable layouts.
+- **Avoid** — Limiting a target to the visible icon, overlapping nearby targets, or opening a card when the gesture becomes a scroll.
+- **Do** — Add invisible hit-area padding where there is room, keeping neighboring targets separate. Make the checkbox label activate its control. A card with one destination can use its surface as a link. Keep any secondary controls independent and outside that link's hit area. Cancel activation when a gesture becomes a scroll.
+- **Verify** — Tap the center and edges of targets, nearby gaps, and checkbox labels. Test the card link and any secondary controls with touch and keyboard. Start a scroll on a card and confirm it stays closed.
+
+## Cards and galleries
+
+### ACTIVITY-01 — Context, key metric, and route
+
+- **When** — An activity card combines the participant, activity details, metrics, and a route map.
+- **Avoid** — Repeating context in several rows or giving all metrics equal emphasis when one answers the main question.
+- **Do** — Group the participant and activity context. Consider a short line combining activity type and time if both stay readable. Emphasize the metric users need first, such as duration for elapsed effort, with secondary metrics and units nearby. Align location information with the map when useful and keep it readable without the map image. Show achievements when the activity data supports them.
+- **Verify** — Check that users can identify whose activity it is, read the key value and units, and find the location. Test narrow layouts, missing routes, and supported themes.
+
+### CARD-02 — Card groups, labels, and values
+
+- **When** — A collection of cards, or content within a card, needs to make groups, repeated values, or amounts easy to scan.
+- **Avoid** — Framing every element, dividing every row, or nesting panels that compete with content. Avoid a prominent amount with no explanation of what it represents or whether it is available.
+- **Do** — Use cards where boundaries clarify an item, group, or action. Use tight spacing within groups and larger gaps between them. Outline a card when its boundary carries meaning. Keep outlines that identify controls, selection, and keyboard focus. Apply SCREEN-02 to internal dividers and SURFACE-01 to combined surface cues. Group identity, statistics, and actions in profiles. Keep property types near titles. For repeated specifications or installments, consider rows with aligned labels and values. On a payment card, label the amount and currency, state whether it is available, and distinguish unpaid, partial, and completed installments using text and visual cues. If showing a count of paid installments, count only completed ones.
+- **Verify** — Check long labels, narrow layouts, enlarged text, and supported themes. Confirm each outline helps readers distinguish items or recognize a control or state. Check that labels and values read as a group across nested surfaces. Check the amount, availability, installment statuses, and progress count against actual data in each relevant state.
+
+### GALLERY-01 — Preview and selection of media
+
+- **When** — Users browse several photos or videos and may want to choose a particular view.
+- **Avoid** — Using identical dots as the only way to choose among media whose content matters, or using a gallery indicator that disagrees with the visible item.
+- **Do** — Consider labeled thumbnails that preview each item. Mark the selected thumbnail and distinguish videos with a play cue and an accessible label. Keep the selected item and thumbnail synchronized after swipes or other navigation. A position indicator can suit a short sequence when users only need to know where they are. If indicators are interactive, provide usable touch targets.
+- **Verify** — Select media by thumbnail, keyboard, and touch. Swipe between items where supported. Check that the current item stays clear, thumbnails remain reachable on narrow screens, and video plays only through its intended control.
+
+## Form controls
+
+### FORM-01 — Progress through a multi-step form
+
+- **When** — A longer form has meaningful stages and users need to know what remains.
+- **Avoid** — Splitting a short form just to add a step indicator, showing only unlabeled dots, or marking incomplete steps as done.
+- **Do** — Group fields into meaningful steps, such as contact details and delivery address. Name the current step and distinguish completed and upcoming steps. Show the position and total when the path is known. For conditional flows, update the indicator when the path changes. Keep Back and Next or the final action easy to find.
+- **Verify** — Move forward and back, including after changing an earlier answer that alters the path. Check step labels, completion states, and totals against the actual form. Check that the current step is understandable without color.
+
+### FORM-02 — Compact fields and persistent labels
+
+- **When** — A form needs to stay easy to scan and explain what is expected before entry.
+- **Avoid** — Removing labels to save space, shrinking touch targets, or using placeholders that disappear and leave the entered values unidentified.
+- **Do** — Reduce redundant gaps before reducing targets. Keep a readable label associated with each field. Mark optional fields and present any required format or units before entry. Associate instructions with the field. Consider a floating label that stays visible when the field is focused or filled, with room for both label and value. Use the product's touch-target standard and keep labels, errors, and units readable. Set meaningful input type, input mode, and autocomplete hints. Keep browser-autofilled values readable in each theme.
+- **Verify** — Check empty, focused, filled, autofilled, and invalid states on a narrow viewport. Test long labels, enlarged text, keyboard open, and reduced motion if labels animate. Check that users can identify fields after entry and find optional status and required formats before typing.
+
+### CHOICE-01 — Switches and checkboxes
+
+- **When** — A binary choice either changes a setting immediately or records a selection for a later action.
+- **Avoid** — Using a switch that appears to change a setting immediately when the choice takes effect only after submission.
+- **Do** — Use a switch for an immediate on or off setting. Use a checkbox for a selection or acknowledgment submitted with the form. Give each control a clear label and expose the checked state. If an immediate setting cannot save, show the failure and reflect the saved state.
+- **Verify** — Change the switch and confirm when the setting applies. Check and uncheck the form option before submission and confirm the submitted value. Test label activation, keyboard controls, and failed saves where relevant.
+
+### CHOICE-02 — Visible choices and dropdowns
+
+- **When** — Users select one or more options from a list.
+- **Avoid** — Hiding a short set of options users need to compare, or using a long radio list that makes relevant choices hard to find.
+- **Do** — For a short list, show the options as radio buttons for one choice or checkboxes for multiple choices. Keep comparison details, such as prices, next to their options. Consider a select or searchable picker for a longer list when it improves scanning or lookup. Label the group and make the current choice clear.
+- **Verify** — Compare options and change the selection by keyboard and touch. Check long labels, narrow layouts, and agreement between the visible choice and the submitted value. For menu behavior, apply PICKER-01.
+
+### DATE-01 — Known dates and date exploration
+
+- **When** — Users enter a known date or choose dates by comparing weekdays, availability, or ranges.
+- **Avoid** — Making a calendar the only path to a known date, especially one far from the current month. Avoid a typed-only field when users need to compare available dates.
+- **Do** — Allow direct entry for a known date, such as a date of birth. Show the expected locale-specific format and support typing and paste. For exploratory selection, provide a calendar with accurate weekdays and clear availability. For ranges, distinguish the start, end, and intervening dates. Keep typed and selected values in sync if both paths are offered. Offer presets for common ranges. If dates often span adjacent months and space permits, show both months. Use a touch-friendly sheet when a popover would crowd dates and controls. Give a reason for unavailable dates where useful and point to the next valid option. Echo ambiguous dates in words and show the relevant time zone when the selection includes a time across zones.
+- **Verify** — Enter a date years in the past, correct an invalid date, and select a range crossing a month boundary where supported. Check keyboard access, date formatting, unavailable dates, and the submitted values. Check that a preset selects the intended dates and that display, submitted value, and time zone agree around day boundaries.
+
+### NUMBER-01 — Approximate and exact values
+
+- **When** — A continuous or wide numerical range supports exploration, but users may also need a precise value.
+- **Avoid** — Requiring users to reach an exact amount by dragging a slider or letting a rough slider step silently round a valid typed value.
+- **Do** — Provide an editable numeric input for exact values. Add a slider when it helps users explore the range. Use the same value, bounds, and permitted precision across controls. Show units and any meaningful increment. Let users finish typing before correcting an incomplete number.
+- **Verify** — Enter a valid value between typical drag positions and move the slider with keyboard and pointer. Test both bounds and invalid precision. Confirm the displayed value, slider position, and submitted value agree.
+
+### VALIDATE-01 — Error timing and recovery
+
+- **When** — An input can look invalid while the user is still entering a value, such as an email address.
+- **Avoid** — Showing an error on the first keystroke or leaving an error visible after the user has corrected the value.
+- **Do** — For initial entry, check after the user leaves an edited field or tries to submit. Put a specific correction next to the field, such as “Include an @ sign in your email address” when it is missing. Associate the message with the field. Recheck edits after an error appears and clear it as soon as the value is valid. For multiple errors on submit, move focus to the first invalid field or to an error summary that links to the fields in a long form. Keep the field-level messages and preserve values. Give success feedback only when validation can confirm something useful, such as the availability of a name.
+- **Verify** — Type a partial address, leave the invalid field, correct it, and submit. Check blank required fields on submit. Verify the error appears at the intended time, gives the correct guidance, and can be found with the keyboard and a screen reader. Check server-rejected input and a long error message at a narrow width. Confirm entered values remain, messages can wrap, and the action stays reachable.
+
+### VALIDATE-02 — Password requirements during entry
+
+- **When** — Users create or change a password subject to acceptance rules.
+- **Avoid** — Revealing requirements only after rejection, styling unmet requirements as errors during initial entry, or implying that a strength rating guarantees acceptance.
+- **Do** — Show the actual requirements beside the field before entry starts. As users type, mark which requirements are met using text or accessible status cues as well as color. Keep any optional strength estimate distinct from the required checks. Use actionable error messages for validation failures. Allow paste and password-manager autofill. Give the visibility toggle an accessible name that follows its show or hide state.
+- **Verify** — Check the empty field, partial entry, paste, and correction. Compare each displayed requirement with the accepted input rules. Check that updates are understandable without color and do not interrupt typing. Toggle visibility mid-entry and check that the value stays intact. Test a password-manager-generated value.
+
+## Flight search
+
+### FLIGHT-01 — Trip type, route, dates, and passengers
+
+- **When** — A flight search form combines several choices that affect the route or dates.
+- **Avoid** — Giving unrelated search actions equal emphasis, crowding every field into one group, or showing dates in an ambiguous numeric format.
+- **Do** — Put trip type before fields it changes. Group origin and destination, dates, and travelers. Keep field labels clear when removing decorative icons. Use a clear date or range label, such as “15–16 November” for those dates. Allow users to swap origin and destination on a simple route. Make the flight search action easy to identify.
+- **Verify** — Switch trip type and check date requirements. Swap the cities and confirm the search uses them in the new order while preserving unrelated choices. Check date ranges, travelers, and the flight search action at target widths.
+
+## Confirmation, empty states, and search
+
+### CONFIRM-01 — Irreversible destructive actions
+
+- **When** — An accidental action would permanently remove a project, folder, or other meaningful data.
+- **Avoid** — Vague prompts such as “Are you sure?” or generic “Yes” and “No” buttons. Avoid hiding what will be deleted, making the destructive action the default, or putting Delete beside Save.
+- **Do** — Place destructive controls away from routine actions like Save. Name the action and object in the title, such as “Delete folder?” Identify the specific folder or selection and explain which contents are affected and whether recovery is possible. Provide “Cancel” and a specific action such as “Delete folder.” Make dismissal safe and keep the destructive control distinguishable without color. If hold-to-confirm suits the risk and interaction, explain the gesture, show progress and signal when release will confirm. Cancel an unfinished hold on early release, pointer exit or focus loss. Offer an equivalent labeled confirmation and a visible cancel action.
+- **Verify** — Use test data to check the named object and deletion scope. Check separation from Save at target sizes. Cancel and dismiss by keyboard and touch. If a hold is available, release early, drag away, interrupt focus, then test completion and the equivalent confirmation. Confirm that dismissal changes nothing and that confirmation affects only the stated items.
+
+### UNDO-01 — Undo a reversible action
+
+- **When** — A completed action such as archiving can be reversed safely and users may trigger it by mistake.
+- **Avoid** — Showing a generic success message, promising reversal the system cannot deliver, or hiding the only recovery action before users can reach it.
+- **Do** — Confirm what happened, such as “Email archived,” and offer “Undo” in the same notice. Give users time to reach and activate it. If the notice expires, consider a durable recovery path where supported. Report the result of the reversal and keep focus usable.
+- **Verify** — Trigger the action and undo it by keyboard and touch. Check that the intended item and list state are restored. Test consecutive actions, an expired notice, and a failed reversal where supported.
+
+### EMPTY-01 — Useful next steps for empty views
+
+- **When** — A collection, cart, or workspace is empty and users can take a relevant next step.
+- **Avoid** — Showing a blank view, a generic “Nothing here,” or an action users lack permission to take.
+- **Do** — State what is empty in context. Offer an available action that fits the task, such as “Browse products” in an empty cart. Distinguish a genuinely empty collection from an active filter, loading, or failure. Show an explanation if there is no available action. Differentiate a first-use empty state from a cleared list or completed queue. On first use, give one primary action and consider a clearly labeled example when users benefit from seeing the result. A completed queue may only need a clear completion message.
+- **Verify** — Open a truly empty view and follow its action to the intended destination. Check restricted access and confirm that loading, failure, and filtered results have their own feedback.
+
+### SEARCH-01 — Recovery from no results
+
+- **When** — A query returns no matches or only some sources respond.
+- **Avoid** — Showing a generic “Nothing found,” discarding the query, or using the same message for a failed search request.
+- **Do** — Keep the query visible and editable. Offer a selectable spelling suggestion when there is a plausible correction. If displaying near-match results automatically, identify the term used and offer an exact-match option when supported. Show active filters and a direct “Clear filters” action when relevant. Distinguish incomplete search, including partial server failure, from a definitive zero result. Preserve the query and any usable matches during retry.
+- **Verify** — Try a misspelling, a query without a plausible correction, and an over-filtered search. Use each recovery action and verify the new query or filter scope. Test a complete failure and one failed source with and without matches from elsewhere. Confirm that retry retains the original query.
+
+### SEARCH-02 — Suggestions while typing
+
+- **When** — Users can choose from relevant query or item matches before typing a complete search.
+- **Avoid** — Presenting distracting, outdated, or ambiguous suggestions, or requiring users to select one before they can submit their own query.
+- **Do** — Show a short list of current matches near the field when useful. Use category labels or other details to distinguish similar matches. Consider emphasizing the matching text without relying on color. Make selection and dismissal available with keyboard and touch. Preserve normal query submission. On focus with an empty query, consider recent or popular searches when relevant. Debounce remote lookup and cancel or discard stale responses so suggestions only match the latest input.
+- **Verify** — Type and erase quickly, including during slow responses. Move through suggestions by keyboard, select one by touch, dismiss the list, and submit a query without choosing. Check that each option leads to its stated query or destination. Run a slow request followed by a faster one and confirm the older response never replaces the current suggestions.
+
+## Recognition and discovery
+
+### STRIP-01 — Reveal horizontal overflow
+
+- **When** — A row of items continues beyond the visible area.
+- **Avoid** — A perfectly filled viewport that looks like the end, or a swipe-only path to an important item.
+- **Do** — Signal more content with a visible next item, labeled navigation or a position cue. Keep the final item fully reachable. Surface essential offers or tasks independently of automatic rotation.
+- **Verify** — At widths that fit an exact number of cards, find the next item without guessing a gesture. Reach the last item with keyboard and touch.
+
+### BADGE-01 — Counts, presence, and labels
+
+- **When** — A badge or compact indicator marks a count, state, or other distinction that users need to notice.
+- **Avoid** — Badges that repeat information or compete with more important statuses and actions. Avoid using the same dot for different meanings, shifting the parent icon as counts grow or clearing unread items on an unrelated visit.
+- **Do** — Reserve badges for distinctions that matter in the view. Use a count when quantity matters. Give presence a separate accessible meaning. Reserve space for a capped display and expose the actual count when known. Clear the indication according to the product’s seen or read event.
+- **Verify** — Check that each badge helps readers identify something relevant and that priority information remains clear. For unread counts, compare zero, one and large counts. Open a different view, read one item and reconnect. Check that the count reflects actual remaining work.
+
+### AVATAR-01 — Identity when images fail
+
+- **When** — A person or group is represented by an image.
+- **Avoid** — Broken images, color-only identification or hiding which members are omitted.
+- **Do** — Fall back to stable, name-appropriate initials or a neutral icon when no name is available. Supply a text identity where needed. Limit overlapping portraits in groups and make remaining members discoverable.
+- **Verify** — Try a missing image, a single name, duplicate initials and a large group. Check accessible names without repeating adjacent labels.
+
+### RATING-01 — Preview and committed rating
+
+- **When** — Users submit a rating or read an aggregate score.
+- **Avoid** — Saving on hover, losing the prior selection after preview or rendering a fractional average as a perfect score.
+- **Do** — Separate temporary preview from committed input. Restore the saved value on canceled preview. Provide labeled keyboard and touch choices. Show the numerical average and scale alongside a proportional visual summary.
+- **Verify** — Preview another rating, leave without choosing, then select by keyboard. Compare a fractional average, no ratings and a maximum score.
+
+## Day and week calendars
+
+### CALENDAR-01 — Time grid and all-day events
+
+- **When** — People scan a day or week to locate appointments and available time.
+- **Avoid** — Centering hour labels between time boundaries, placing all-day items at midnight or scrolling away from a requested event to show the current time.
+- **Do** — Align hour labels with grid lines and keep day headings aligned with their columns. Mark the current time on the relevant day with a line and a readable time label. On first opening the current week, bring the current time into view unless a selection or saved position takes precedence. Keep all-day items in a separate pinned row. Let a crowded row collapse with an explicit way to inspect the rest.
+- **Verify** — Open the current week, a future week and a linked event outside working hours. Scroll through the day with several all-day items. Check that the visible hour, day and event boundaries still agree and the pinned area leaves room for the schedule.
+
+### CALENDAR-02 — Concurrent events and short durations
+
+- **When** — Timed events share a day column or are too short to fit a full label.
+- **Avoid** — Covering one appointment with another, relying on saturated fills to identify calendars or making a five-minute event look an hour long.
+- **Do** — Position events by start time and size them in proportion to duration. Divide overlapping intervals into adjacent lanes. Two simultaneous events can use halves and three can use thirds. When lanes become unreadable, offer a focused day or agenda view with every event reachable. Use a narrow calendar stripe and a light tint with legible titles and a text cue for calendar identity. Keep a one-line title where it fits. For shorter marks, expose the full name and time on focus or tap as well as hover.
+- **Verify** — Compare five-, fifteen- and sixty-minute events at the same scale. Check partial overlaps, three simultaneous events and back-to-back meetings. Reach each event independently on a narrow display, with a keyboard and without relying on color.
+
+### CALENDAR-03 — Create, move and resize an appointment
+
+- **When** — A time grid supports direct editing.
+- **Avoid** — Making the same gesture both move and resize an event, revealing the final time only on release or requiring precise dragging to set a time.
+- **Do** — Start a new range on empty space. Move an existing event by its body and resize its end with a distinct trailing handle. Show the proposed start and end while dragging. Snap to the scheduling interval, such as fifteen minutes, and offer direct time entry for other valid values. Provide a non-drag editor and a way to cancel.
+- **Verify** — Create a range, move it to another day and resize it across an hour boundary. Check that moving preserves duration, resizing preserves the start and canceling restores the original. Compare the preview with the saved times and repeat through the editor.
