@@ -89,8 +89,8 @@ When checking entry and the route to the main action, use [SCREEN-01](screen.md#
 
 - **When** — An accordion, details row, inline editor, validation summary, or error list can expand.
 - **Avoid** — Judging fit from the collapsed state alone. Watch for clipped expanded content, new scroll traps, controls pushed out of reach, and loss of focus.
-- **Do** — Let expanded content use the available space and reflow. Keep the trigger, relevant actions, and a predictable route back to the surrounding task. Apply UX-10 and UX-11 when expansion introduces or shrinks a scroll region. Use UX-14 when the detail needs its own surface.
-- **Verify** — Open and close each relevant state using representative content. Expand a populated error list where safely available, follow an error to its field if supported, and check access to the error text and actions. Compare scroll behavior, focus, and available space across collapsed and expanded states at constrained sizes.
+- **Do** — Let expanded content use the available space and reflow. Keep the trigger, relevant actions, and a predictable route back to the surrounding task. Apply UX-10 and UX-11 when expansion introduces or shrinks a scroll region. Use UX-14 when the detail needs its own surface. For inline editing, keep the original record identifiable and give save and cancel distinct controls. Cancel restores the original value and returns focus to the edit trigger or its logical replacement. If collapse would discard a draft, apply the product’s unsaved-change behavior. On failure, keep editable values and reveal the correction in the same context.
+- **Verify** — Open and close each relevant state using representative content. Expand a populated error list where safely available, follow an error to its field if supported, and check access to the error text and actions. Compare scroll behavior, focus, and available space across collapsed and expanded states at constrained sizes. In an inline editor, edit and cancel, then reopen, fail validation, correct the value, and save. Check that the right record remains in view and focus returns predictably.
 
 ### UX-13 — Match density to the space allotted
 

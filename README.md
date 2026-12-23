@@ -111,6 +111,8 @@ node designed/scripts/measure-web.cjs --sizes 390x844,1280x800 examples/before.h
 
 The runner writes JSON and uses a fresh browser context. It flags local clipping, sidebar space for a complete record and its actions, and content overlap with fixed bottom navigation. It also flags unusual button sizes among peers, icon and text misalignment, and repeated sample values or images.
 
+Additional checks flag floating labels over field values, actions outside their rows, obstructed open menus, and a carousel indicator that disagrees with its visible slide. Comparing two rendered states with `--primary-selector` and `--compare-with` can reveal shifts in neighboring elements.
+
 Use `--explore-states` with a trusted local HTML fixture to compare geometry across native disclosure and form field states offline. Confirm automated signals against the rendered interface. See the [measurement guide](designed/references/measurements.md) for setup, limitations and privacy considerations.
 
 ## Development

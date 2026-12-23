@@ -24,7 +24,7 @@ The command writes JSON to stdout and errors to stderr.
   --min-target <CSS pixels>    Default: 24
   --limit <count>              Default: 500 inspected elements
   --wait-for <CSS selector>    Wait for a visible element before measuring
-  --primary-selector <CSS>     Identify one visible primary action in both states
+  --primary-selector <CSS>     Identify one visible action or action slot in both states
   --compare-with <file|URL>    Measure the second state at the same sizes and schemes
   --explore-states             Explore native states in a trusted local .html or .htm fixture
   --executable <path>          Use an installed Chromium or Chrome binary
@@ -287,6 +287,14 @@ async function measure(browser, source, options, viewport, scheme, expression, e
 }
 
 const unverified = reason => ({ status: 'unverified', reason })
+const sameViewport = (initial, comparison) => ['width', 'height', 'scrollX', 'scrollY', 'devicePixelRatio'].every(key =>
+  initial.viewport[key] === comparison.viewport[key])
+const round = number => Math.round(number * 100) / 100
+const displacement = (before, after) => {
+  const x = round(after.x - before.x)
+  const y = round(after.y - before.y)
+  return { x, y, distance: round(Math.hypot(x, y)) }
+}
 
 function actionSample(run) {
   if (!run) return unverified('measurement-unavailable')
@@ -300,18 +308,44 @@ function comparePrimaryActions(initial, comparison) {
   const second = actionSample(comparison)
   const result = { status: 'unverified', tolerance: PRIMARY_ACTION_TOLERANCE, first, second }
   if (first.status !== 'measured' || second.status !== 'measured') return result
-  if (['width', 'height', 'scrollX', 'scrollY', 'devicePixelRatio'].some(key =>
-    initial.viewport[key] !== comparison.viewport[key])) {
-    return { ...result, reason: 'viewport-mismatch' }
-  }
-  const round = number => Math.round(number * 100) / 100
-  const x = round(second.rect.x - first.rect.x)
-  const y = round(second.rect.y - first.rect.y)
-  const distance = round(Math.hypot(x, y))
+  if (!sameViewport(initial, comparison)) return { ...result, reason: 'viewport-mismatch' }
+  const delta = displacement(first.rect, second.rect)
   return {
     ...result,
-    status: distance > PRIMARY_ACTION_TOLERANCE ? 'shifted' : 'stable',
-    delta: { x, y, distance },
+    status: delta.distance > PRIMARY_ACTION_TOLERANCE ? 'shifted' : 'stable',
+    delta,
+  }
+}
+
+function compareButtonNeighbors(initial, comparison) {
+  for (const run of [initial, comparison]) {
+    const action = actionSample(run)
+    if (action.status !== 'measured') return unverified(action.reason)
+    if (run.primaryNeighbors.status !== 'measured') return unverified(run.primaryNeighbors.reason)
+  }
+  if (!sameViewport(initial, comparison)) return unverified('viewport-mismatch')
+  const before = initial.primaryNeighbors
+  const after = comparison.primaryNeighbors
+  const sameGroup = ['groupSelector', 'actionSelector', 'groupChildCount'].every(key => before[key] === after[key])
+  const sameNeighbors = before.neighbors.length === after.neighbors.length && before.neighbors.every((entry, index) =>
+    entry.selector === after.neighbors[index].selector && entry.kind === after.neighbors[index].kind)
+  if (!sameGroup || !sameNeighbors) return unverified('neighbor-structure-mismatch')
+  if (JSON.stringify(before.scrollOffsets) !== JSON.stringify(after.scrollOffsets)) return unverified('scroll-position-mismatch')
+  const shifts = []
+  for (const [index, entry] of before.neighbors.entries()) {
+    const next = after.neighbors[index]
+    const delta = displacement(entry.rect, next.rect)
+    if (delta.distance > PRIMARY_ACTION_TOLERANCE) {
+      shifts.push({ selector: entry.selector, before: entry.rect, after: next.rect, delta })
+    }
+  }
+  return {
+    status: shifts.length ? 'shifted' : 'stable',
+    tolerance: PRIMARY_ACTION_TOLERANCE,
+    groupSelector: before.groupSelector,
+    actionSelector: before.actionSelector,
+    compared: before.neighbors.length,
+    shifts,
   }
 }
 
@@ -326,11 +360,11 @@ async function main() {
   const probe = await attempt('Could not read the sibling probe.js.', () =>
     fs.readFile(path.join(__dirname, 'probe.js'), 'utf8'))
   const expression = probeOptions => `(${probe.trim()})(${JSON.stringify(probeOptions)})`
-  const initialExpression = expression(options.probeOptions)
+  const initialExpression = expression({ ...options.probeOptions, compareNeighbors: Boolean(comparison) })
   const explorationExpression = options.explore &&
     `(${exploreStates})(${probe.trim()}, ${JSON.stringify(options.probeOptions)})`
   const comparisonExpression = comparison && expression({
-    primaryOnly: true, primarySelector: options.probeOptions.primarySelector,
+    primaryOnly: true, compareNeighbors: true, primarySelector: options.probeOptions.primarySelector,
   })
   const chromium = loadChromium()
   const bundled = chromium.executablePath()
@@ -347,7 +381,9 @@ async function main() {
           const second = await measure(browser, comparison, options, viewport, scheme, comparisonExpression)
             .catch(() => null)
           run.primaryActionComparison = comparePrimaryActions(run, second)
+          run.reviewSignals.buttonNeighborShift = compareButtonNeighbors(run, second)
           delete run.primaryAction
+          delete run.primaryNeighbors
         }
         runs.push(run)
       }

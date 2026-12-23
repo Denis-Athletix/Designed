@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extend existing rules for floating labels, radio selections, theme settings, adaptive list rows, sign-in dialogs, animated menu triggers, button transformations, reactions, floating action groups, carousel selection, color vision differences, and inline editing.
+- Add web measurement candidates for floating labels that cover field values, action movement between states, inconsistent carousel indicators, row action overflow, and obstruction in open menus.
 - Add Quick, Audit, and Deep modes with a scoped screen inventory, rule and state coverage, and evidence for findings. Require independent coverage review for Deep and validate audit reports and post-fix checks with a local script.
 - Add a Design Systems rulebook for semantic tokens, independently adjustable themes, component variant coverage, and layout within different containers.
 - Extend checks for sidebar and mobile navigation, inbox triage, keyboard shortcuts, sample content, and accessible account entry and password recovery.

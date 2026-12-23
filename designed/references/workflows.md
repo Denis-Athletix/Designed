@@ -30,8 +30,8 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 - **When** — The interface reflects a reversible action before the server responds.
 - **Avoid** — Premature success for a charge or permanent deletion, silent rollback or a late response overwriting a newer choice.
-- **Do** — Use immediate local changes for low-risk actions with reliable recovery. Indicate pending work when a delay matters. Reconcile with the latest confirmed state. On rejection, restore the correct value, explain the failure and offer a safe retry. Promise offline delivery only for durable queued work.
-- **Verify** — Toggle twice, reverse response order, reject a request and reconnect. Compare the visible state with the saved result after reload.
+- **Do** — Use immediate local changes for low-risk actions with reliable recovery. Indicate pending work when a delay matters. Reconcile with the latest confirmed state. On rejection, restore the correct value, explain the failure and offer a safe retry. Promise offline delivery only for durable queued work. Keep optional reaction animation local and brief. Keep the affected content and nearby controls visible and usable. Let the selected state and any count communicate the current outcome after the effect ends. Preserve this feedback with reduced motion.
+- **Verify** — Toggle twice, reverse response order, reject a request and reconnect. Compare the visible state with the saved result after reload. For an animated reaction, check that rapid reversal settles to the latest choice, that the effect does not block another action, and that reduced motion keeps the same state feedback.
 
 ## Files and collaboration
 

@@ -1,7 +1,7 @@
 (options = {}) => {
   // Snapshot this document's light DOM in CSS pixels. Range and box geometry
   // supply review hints, without sampling pixels or testing pointer activation.
-  const { selector, minTarget = 24, limit = 500, primarySelector, primaryOnly = false } = options;
+  const { selector, minTarget = 24, limit = 500, primarySelector, primaryOnly = false, compareNeighbors = false } = options;
   if (!Number.isInteger(limit) || limit < 1) throw new Error("limit must be a positive integer");
   if (!Number.isFinite(minTarget) || minTarget < 0) throw new Error("minTarget must be nonnegative");
 
@@ -37,6 +37,34 @@
     devicePixelRatio
   });
   const unverified = reason => ({ status: "unverified", reason });
+  const clippedVisibleBox = element => {
+    if (hiddenByDisclosure(element)) return null;
+    if (element.checkVisibility && !element.checkVisibility({
+      checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true
+    })) return null;
+    const rect = element.getBoundingClientRect();
+    if (style(element).visibility !== "visible" || !rect.width || !rect.height) return null;
+    let left = Math.max(rect.left, 0);
+    let top = Math.max(rect.top, 0);
+    let right = Math.min(rect.right, innerWidth);
+    let bottom = Math.min(rect.bottom, innerHeight);
+    for (let node = element; node && left < right && top < bottom; node = node.parentElement) {
+      const css = style(node);
+      if (Number(css.opacity) === 0 || (node !== element && css.contentVisibility === "hidden")) return null;
+      if (node === element || node === scrollRoot || css.display === "contents" || css.display === "inline") continue;
+      const box = node.getBoundingClientRect();
+      if (css.overflowX !== "visible") {
+        left = Math.max(left, box.left + node.clientLeft);
+        right = Math.min(right, box.left + node.clientLeft + node.clientWidth);
+      }
+      if (css.overflowY !== "visible") {
+        top = Math.max(top, box.top + node.clientTop);
+        bottom = Math.min(bottom, box.top + node.clientTop + node.clientHeight);
+      }
+    }
+    return left < right && top < bottom ? { rect, left, top, width: right - left, height: bottom - top } : null;
+  };
+  let primaryElement;
   const primaryAction = () => {
     let candidates;
     try {
@@ -46,50 +74,16 @@
     }
     let match;
     for (const element of candidates) {
-      if (hiddenByDisclosure(element)) continue;
-      if (element.checkVisibility && !element.checkVisibility({
-        checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true
-      })) continue;
-      const rect = element.getBoundingClientRect();
-      if (style(element).visibility !== "visible" || !rect.width || !rect.height) continue;
-      let left = Math.max(rect.left, 0);
-      let top = Math.max(rect.top, 0);
-      let right = Math.min(rect.right, innerWidth);
-      let bottom = Math.min(rect.bottom, innerHeight);
-      for (let node = element; node && left < right && top < bottom; node = node.parentElement) {
-        const css = style(node);
-        if (Number(css.opacity) === 0 || (node !== element && css.contentVisibility === "hidden")) {
-          right = left;
-          break;
-        }
-        if (node === element || node === scrollRoot || css.display === "contents" || css.display === "inline") continue;
-        const box = node.getBoundingClientRect();
-        if (css.overflowX !== "visible") {
-          left = Math.max(left, box.left + node.clientLeft);
-          right = Math.min(right, box.left + node.clientLeft + node.clientWidth);
-        }
-        if (css.overflowY !== "visible") {
-          top = Math.max(top, box.top + node.clientTop);
-          bottom = Math.min(bottom, box.top + node.clientTop + node.clientHeight);
-        }
-      }
-      if (left >= right || top >= bottom) continue;
+      const box = clippedVisibleBox(element);
+      if (!box) continue;
       if (match) return unverified("ambiguous");
-      match = bounds(rect);
+      match = { element, rect: bounds(box.rect) };
     }
-    return match ? { status: "measured", rect: match } : unverified("missing");
+    if (!match) return unverified("missing");
+    primaryElement = match.element;
+    return { status: "measured", rect: match.rect };
   };
   const primary = primarySelector === undefined ? {} : { primaryAction: primaryAction() };
-  if (primaryOnly) return { viewport: viewportGeometry(), ...primary };
-
-  let scopes;
-  try {
-    scopes = selector === undefined ? [document.body || root] : document.querySelectorAll(selector);
-  } catch {
-    throw new Error("Invalid scope selector");
-  }
-  if (!scopes.length) throw new Error("Scope selector matched no elements");
-
   const paths = new WeakMap([[root, ":root"]]);
   // Positions provide a usable selector without copying custom tags, IDs, or classes.
   const path = element => {
@@ -109,6 +103,47 @@
     }
     return result;
   };
+  const samplePrimaryNeighbors = () => {
+    const parent = primaryElement?.parentElement;
+    if (!parent) return unverified("primary-action-unavailable");
+    if (parent === root || parent === document.body || parent.childElementCount > 17 ||
+        style(parent).display === "contents") return unverified("no-bounded-action-group");
+    const participation = element => {
+      const css = style(element);
+      return css.display !== "contents" && !["absolute", "fixed", "sticky"].includes(css.position);
+    };
+    if (!participation(primaryElement)) return unverified("action-outside-layout");
+    const neighbors = [];
+    for (const element of parent.children) {
+      if (element === primaryElement || !participation(element)) continue;
+      const box = clippedVisibleBox(element);
+      if (!box) continue;
+      const kind = element.matches("button, input[type=button], input[type=submit], input[type=reset], [role~=button]") ? "button" :
+        element.matches("a[href], [role~=link]") ? "link" :
+        element.matches("input, select, textarea") ? "field" : "other";
+      neighbors.push({ selector: path(element), kind, rect: bounds(box.rect) });
+    }
+    if (!neighbors.length) return unverified("no-visible-neighbors");
+    const scrollOffsets = [];
+    for (let node = parent; node && node !== scrollRoot; node = node.parentElement) {
+      scrollOffsets.push([round(node.scrollLeft), round(node.scrollTop)]);
+    }
+    return {
+      status: "measured", groupSelector: path(parent), actionSelector: path(primaryElement),
+      groupChildCount: parent.childElementCount, scrollOffsets, neighbors
+    };
+  };
+  const neighborSample = compareNeighbors ? { primaryNeighbors: samplePrimaryNeighbors() } : {};
+  if (primaryOnly) return { viewport: viewportGeometry(), ...primary, ...neighborSample };
+
+  let scopes;
+  try {
+    scopes = selector === undefined ? [document.body || root] : document.querySelectorAll(selector);
+  } catch {
+    throw new Error("Invalid scope selector");
+  }
+  if (!scopes.length) throw new Error("Scope selector matched no elements");
+
   const clipAxes = value => value === "hidden" || value === "clip";
   const whitespace = /^\s*$/u;
   const blockEffects = css =>
@@ -1370,6 +1405,56 @@
   const semanticResult = (results, element, reason) => {
     if (results.length < reviewLimit) results.push({ selector: path(element), ...unverified(reason) });
   };
+  const carouselSelector = '[aria-roledescription="carousel" i]';
+  const slideSelector = '[aria-roledescription="slide" i], [role~=tabpanel]';
+  const slideIndicatorSelector = 'button[aria-controls], [role~=button][aria-controls], [role~=tab][aria-controls]';
+  const carouselIndicatorMismatch = [];
+  const inspectCarouselIndicators = carousel => {
+    if (carouselIndicatorMismatch.length === reviewLimit || !clippedVisibleBox(carousel)) return;
+    const unsure = reason => semanticResult(carouselIndicatorMismatch, carousel, reason);
+    if (incompleteSubtree.has(carousel)) return unsure("incomplete-carousel-scope");
+    const own = selector => [...carousel.querySelectorAll(selector)].filter(element => element.closest(carouselSelector) === carousel);
+    const slides = own(slideSelector);
+    if (slides.length < 2) return unsure("carousel-slides-unresolved");
+    const indicators = new Map();
+    for (const indicator of own(slideIndicatorSelector)) {
+      const targets = ids(indicator.getAttribute("aria-controls"));
+      if (targets.length !== 1 || !clippedVisibleBox(indicator)) continue;
+      const target = uniqueElement(targets[0]);
+      if (!slides.includes(target)) continue;
+      if (indicators.has(target)) return unsure("carousel-indicators-ambiguous");
+      indicators.set(target, indicator);
+    }
+    if (indicators.size !== slides.length) return unsure("carousel-indicators-unresolved");
+    const current = [...indicators.entries()].filter(([, indicator]) => indicator.matches(selectedSelector));
+    if (current.length !== 1) return unsure("carousel-selection-unresolved");
+
+    // A partially visible next slide is normal. Near-ties can occur mid-swipe or in a multi-item view.
+    const samples = slides.map(slide => {
+      const box = clippedVisibleBox(slide);
+      const fraction = box ? (box.width * box.height) / (box.rect.width * box.rect.height) : 0;
+      return { slide, box, fraction };
+    }).sort((first, second) => second.fraction - first.fraction);
+    const [leading, next] = samples;
+    if (leading.fraction < 0.6 || leading.fraction - next.fraction < 0.2) {
+      return unsure("dominant-slide-unresolved");
+    }
+    const { left, top, width, height } = leading.box;
+    const samplesOnSlide = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
+      .filter(([x, y]) => leading.slide.contains(document.elementFromPoint(left + width * x, top + height * y)));
+    if (samplesOnSlide.length < 3) return unsure("dominant-slide-obscured");
+    const [[indicated, indicator]] = current;
+    if (indicated === leading.slide) return;
+    carouselIndicatorMismatch.push({
+      status: "mismatch",
+      selector: path(carousel),
+      indicatorSelector: path(indicator),
+      indicatedSlideSelector: path(indicated),
+      visibleSlideSelector: path(leading.slide),
+      visibleFraction: round(leading.fraction),
+      runnerUpFraction: round(next.fraction)
+    });
+  };
   const semanticVisibility = element => {
     if (hiddenByDisclosure(element)) return "hidden";
     for (let node = element; node; node = node.parentElement) {
@@ -1561,15 +1646,163 @@
     }
   };
   for (const { element } of reviewElements) {
+    if (element.matches(carouselSelector)) inspectCarouselIndicators(element);
     if (element.matches(tablistSelector)) inspectTabPanels(element);
     if (element.matches(calendarSelector)) inspectCalendar(element);
   }
+
+  const floatingLabelOverlap = [];
+  const rowActionOverflow = [];
+  const expandedMenuObstruction = [];
+  let textMetrics;
+
+  // Native text controls do not expose text range geometry. Estimate the ink
+  // bounds for horizontal, single-line text where the entire value fits.
+  const inputInk = ({ element, css, rect, ancestors }) => {
+    if (css.writingMode !== "horizontal-tb" || css.textTransform !== "none" ||
+        css.textShadow !== "none" || ancestors.some(node => transformed(style(node)))) return null;
+    const value = element.value;
+    if (!value || value.length > 500 || whitespace.test(value) || /[\p{Bidi_Control}\p{Script=Hebrew}\p{Script=Arabic}]/u.test(value)) {
+      return null;
+    }
+    textMetrics ||= document.createElement("canvas").getContext("2d");
+    if (!textMetrics) return null;
+    textMetrics.font = [css.fontStyle, css.fontWeight, css.fontSize, css.fontFamily].join(" ");
+    textMetrics.direction = css.direction;
+    textMetrics.textAlign = "left";
+    textMetrics.letterSpacing = css.letterSpacing === "normal" ? "0px" : css.letterSpacing;
+    textMetrics.wordSpacing = css.wordSpacing === "normal" ? "0px" : css.wordSpacing;
+    const ink = textMetrics.measureText(value);
+    const pixel = property => parseFloat(css[property]) || 0;
+    const inner = {
+      left: rect.left + pixel("borderLeftWidth") + pixel("paddingLeft"),
+      right: rect.right - pixel("borderRightWidth") - pixel("paddingRight"),
+      top: rect.top + pixel("borderTopWidth") + pixel("paddingTop"),
+      bottom: rect.bottom - pixel("borderBottomWidth") - pixel("paddingBottom")
+    };
+    const remaining = inner.right - inner.left - ink.width;
+    const indent = pixel("textIndent");
+    if (remaining < Math.abs(indent) || element.scrollLeft || css.textIndent.endsWith("%")) return null;
+    const rtl = css.direction === "rtl";
+    const align = css.textAlign;
+    const alignRight = align === "right" || (align === "end" && !rtl) || (align === "start" && rtl);
+    const alignCenter = align === "center" || align === "-webkit-center";
+    const origin = inner.left + (alignCenter ? remaining / 2 : alignRight ? remaining : 0) + (rtl ? -indent : indent);
+    const baseline = verticalCenter(inner) + (ink.fontBoundingBoxAscent - ink.fontBoundingBoxDescent) / 2;
+    return intersect(inner, {
+      left: origin - ink.actualBoundingBoxLeft, right: origin + ink.actualBoundingBoxRight,
+      top: baseline - ink.actualBoundingBoxAscent, bottom: baseline + ink.actualBoundingBoxDescent
+    });
+  };
+  const inspectFloatingLabel = entry => {
+    const { element, ancestors } = entry;
+    if (floatingLabelOverlap.length >= reviewLimit || !(element instanceof HTMLInputElement) ||
+        !["text", "email", "tel", "url"].includes(element.type) || !element.labels?.length) return;
+    const ink = inputInk(entry);
+    if (!ink) return;
+    const valueBox = visibleLayoutBox(ink, ancestors.slice(1), viewportBox);
+    if (!overlaps(valueBox)) return;
+    for (const label of [...element.labels].slice(0, 5)) {
+      if (floatingLabelOverlap.length >= reviewLimit || !reviewEntries.has(label)) continue;
+      const text = boundedText(label, true);
+      if (!text) continue;
+      let intersection;
+      for (const node of text.nodes) {
+        const { ancestors: labelAncestors } = reviewEntries.get(node.parentElement);
+        range.selectNodeContents(node);
+        for (const fragment of range.getClientRects()) {
+          const overlap = intersect(valueBox, visibleLayoutBox(fragment, labelAncestors, viewportBox));
+          if (overlaps(overlap) && (!intersection || overlap.right - overlap.left > intersection.right - intersection.left)) {
+            intersection = overlap;
+          }
+        }
+      }
+      if (intersection) {
+        floatingLabelOverlap.push({
+          selector: path(element), labelSelector: path(label),
+          overlapWidth: round(intersection.right - intersection.left),
+          overlapHeight: round(intersection.bottom - intersection.top)
+        });
+      }
+    }
+  };
+
+  const actionRowSelector = "li, [role~=listitem], article, [role~=article], tr, [role~=row]";
+  const menuSelector = "[role~=menu]";
+  const inspectRowAction = ({ element, rect, ancestors }) => {
+    if (rowActionOverflow.length >= reviewLimit || !element.matches(buttonSelector)) return;
+    const row = element.closest(actionRowSelector);
+    const rowEntry = row && reviewEntries.get(row);
+    if (!rowEntry || row === element || row.closest(navigationSelector + ", [role~=menubar], " + menuSelector)) return;
+    const actionLineage = ancestors.slice(0, ancestors.indexOf(row) + 1);
+    if (actionLineage.some(node => {
+      const css = style(node);
+      return css.position === "fixed" || transformed(css) || activeMenus.has(node) ||
+        node.matches(menuSelector + ", [popover], [role~=listbox], [role~=dialog]") || /^(auto|scroll)$/.test(css.overflowX) && node.scrollWidth > node.clientWidth + geometryThreshold;
+    })) return;
+    const visibleRow = visibleLayoutBox(rowEntry.rect, rowEntry.ancestors.slice(1), viewportBox);
+    if (!overlaps(visibleRow) || rect.bottom <= visibleRow.top || rect.top >= visibleRow.bottom) return;
+    const left = Math.max(0, rowEntry.rect.left - rect.left);
+    const right = Math.max(0, rect.right - rowEntry.rect.right);
+    if (Math.max(left, right) > geometryThreshold) {
+      rowActionOverflow.push({
+        selector: path(row), actionSelector: path(element), outsideLeft: round(left), outsideRight: round(right)
+      });
+    }
+  };
+
+  const activeMenus = new Set();
+  const popupActionSelector = buttonSelector + ", a[href], [role~=menuitem], [role~=menuitemcheckbox], [role~=menuitemradio]";
+  for (const { element } of reviewElements) {
+    if (element.matches(menuSelector) && !element.closest("[aria-hidden=true]")) activeMenus.add(element);
+    if (!element.matches("[aria-expanded=true][aria-controls]")) continue;
+    for (const id of ids(element.getAttribute("aria-controls")).slice(0, 4)) {
+      const popup = uniqueElement(id);
+      const popupEntry = popup && reviewEntries.get(popup);
+      if (popupEntry && (popup.matches(menuSelector + ", :popover-open") || isLayer(popupEntry.css))) activeMenus.add(popup);
+    }
+  }
+  const containingMenu = element => {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (activeMenus.has(node)) return node;
+    }
+    return null;
+  };
+  const samplePoints = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
+  const inspectExpandedMenu = ({ element, rect, ancestors }) => {
+    if (!activeMenus.size || expandedMenuObstruction.length >= reviewLimit ||
+        !element.matches(popupActionSelector) || element.closest("[inert]") || style(element).pointerEvents === "none") return;
+    const menu = containingMenu(element);
+    if (!menu || activeMenus.has(element)) return;
+    const visibleItem = visibleLayoutBox(rect, ancestors.slice(1), viewportBox);
+    if (!overlaps(visibleItem)) return;
+    const blockers = new Map();
+    for (const [fromLeft, fromTop] of samplePoints) {
+      const x = visibleItem.left + fromLeft * (visibleItem.right - visibleItem.left);
+      const y = visibleItem.top + fromTop * (visibleItem.bottom - visibleItem.top);
+      const [first, ...behind] = document.elementsFromPoint(x, y);
+      if (!first || menu.contains(first) || first.contains(menu) ||
+          !behind.some(node => element.contains(node))) continue;
+      blockers.set(first, (blockers.get(first) || 0) + 1);
+    }
+    if (blockers.size) {
+      expandedMenuObstruction.push({
+        selector: path(menu), actionSelector: path(element),
+        sampleCount: samplePoints.length,
+        blockedCount: [...blockers.values()].reduce((sum, count) => sum + count, 0),
+        blockerSelectors: [...blockers.keys()].map(path)
+      });
+    }
+  };
 
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
     inspectComponentOverflow(entry);
+    inspectFloatingLabel(entry);
+    inspectRowAction(entry);
+    inspectExpandedMenu(entry);
     inspectFixedBottomNavigation(entry);
     inspectAccentEdges(entry);
     const paint = inspectSeparation(entry);
@@ -1625,11 +1858,13 @@
     minTarget,
     measurements,
     reviewSignals: {
-      tabPanelMismatches, impossibleCalendarDates,
+      tabPanelMismatches, impossibleCalendarDates, carouselIndicatorMismatch,
       nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges,
       componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
-      truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers
+      truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,
+      floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction
     },
-    ...primary
+    ...primary,
+    ...neighborSample
   };
 }

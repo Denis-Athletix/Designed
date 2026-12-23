@@ -78,6 +78,11 @@ Read `reviewSignals.scrollRegions` for internal regions with vertical overflow t
 - **SCREEN-07 and SLOP-14** — Read `reviewSignals.repeatedContent` for matching record text or a matching loaded image source in at least three sibling records. Image candidates use corresponding image order and a minimum rendered size of 32 CSS pixels on each axis. Output contains only the match kind, counts, and structural selectors. Verify which content repeats and whether it represents demo content, legitimate repeated data, or shared imagery.
 - **UX-09 and SCREEN-12** — Read `reviewSignals.fixedBottomNavigation` for foreground overlap from fixed navigation that sits at the viewport's lower edge. `covered` samples text and controls under the layer at the current scroll position. `endOfScroll` projects the last measured task content to its supported scroll limit. Use the model as a cue and visit the endpoint to confirm coverage or blocked interaction.
 
+- **FORM-02** — Read `reviewSignals.floatingLabelOverlap` for intersections between a rendered associated label and the estimated value text area of a populated single-line field. Confirm the actual overlap and the label's position with focus, after blur, and with autofill or a validation message where available.
+- **SCREEN-02** — Read `reviewSignals.rowActionOverflow` for button geometry that extends horizontally past a detected list record or ARIA row. Intentional scrolling regions and overlays are outside this check. Confirm which actions are visible and usable at the relevant width and text scale.
+- **GROUP-01 and MENU-01** — Read `reviewSignals.expandedMenuObstruction` for hit-test samples where a foreground element intercepts an action in a recognized open menu. Inspect the menu and the blocking layer in the current rendered state. Recheck keyboard focus, activation, and placement near edges in the running interface.
+- **GALLERY-01** — Read `reviewSignals.carouselIndicatorMismatch` when a recognized carousel with explicitly linked slide indicators exposes a current selection that differs from the dominant visible slide. Wait for the carousel to settle before interpreting the sample. Check swipes and reversals in the running interface when geometry has no clear leading slide or the control uses custom markup.
+
 Read `truncated` and check the scope before drawing conclusions. Each signal reports up to 25 candidates where applicable. The fixed navigation estimate assumes stable geometry and layer order. Verify virtualized lists, scrolling transitions, and keyboard focus in the running interface.
 
 ### Repeated separation
@@ -102,6 +107,8 @@ node scripts/measure-web.cjs --sizes 320x640,1280x800 \
 ```
 
 Read `primaryActionComparison` on each run. The runner compares viewport-relative top-left positions at matching viewport and scroll geometry. A distance greater than 2 CSS pixels reports `shifted`. Examine both rectangles and the measured displacement to determine whether the movement disrupts the task. If the comparison is `unverified`, check its reason or the reason on the affected sample. The comparison samples settled states. Observe the live transition to verify focus, timing, and whether the action stays usable during an update.
+
+Read `reviewSignals.buttonNeighborShift` for movement of measured siblings across the same comparison. To check a transforming button's layout slot, set `--primary-selector` to a stable selector whose matched element and nearby sibling structure correspond across both fixtures. Sample a default and a settled pending, confirmed, or failed state. Compare at matching viewport and scroll positions. Check whether each displacement is expected reflow or changes the location of a nearby target during use. This comparison uses settled rectangles. Inspect the live transition and interruption handling separately.
 
 ## Native macOS window
 
