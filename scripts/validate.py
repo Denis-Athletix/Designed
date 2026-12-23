@@ -1,6 +1,8 @@
 """Validate the package and the Markdown conventions used by Designed."""
 
+import argparse
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -9,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "designed"
+MANIFEST = SKILL / "manifest.json"
 RULE_FILES = ("commerce", "controls", "design-systems", "media", "rules", "screen", "ux", "workflows")
 RULE_ID = r"[A-Z][A-Z0-9]*-\d{2}"
 REFERENCE = re.compile(r"\b[A-Z][A-Z0-9]*-\d+\b")
@@ -170,7 +173,53 @@ def check_rules(documents, report):
     return len(canonical), len(checklist)
 
 
+def payload_files(directory):
+    for path in directory.iterdir():
+        if path.is_symlink():
+            raise ValueError(f"Symlink in the skill payload: {path.relative_to(SKILL)}")
+        if path == MANIFEST:
+            if not path.is_file():
+                raise ValueError("The manifest must be a regular file")
+        elif path.is_dir():
+            if path.name != "__pycache__":
+                yield from payload_files(path)
+        elif path.is_file():
+            yield path
+        else:
+            raise ValueError(f"Unsupported item in the skill payload: {path.relative_to(SKILL)}")
+
+
+def manifest_contents():
+    if SKILL.is_symlink() or not SKILL.is_dir():
+        raise ValueError("The skill payload must be a regular directory")
+    entries = {
+        path.relative_to(SKILL).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in payload_files(SKILL)
+    }
+    return (json.dumps(entries, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write-manifest", action="store_true",
+                        help="Regenerate the payload manifest after validating the skill")
+    args = parser.parse_args()
+
+    failures = []
+
+    def report(path, line, message):
+        failures.append(f"{path.relative_to(ROOT)}:{line}: {message}")
+
+    try:
+        manifest = manifest_contents()
+        if not args.write_manifest and (
+            not MANIFEST.exists() or MANIFEST.read_bytes() != manifest
+        ):
+            report(MANIFEST, 1, "Run python3 scripts/validate.py --write-manifest to refresh the payload manifest")
+    except (OSError, ValueError) as error:
+        print(f"{MANIFEST.relative_to(ROOT)}:1: Cannot validate the payload manifest ({error})", file=sys.stderr)
+        return 1
+
     paths = {
         *ROOT.glob("*.md"),
         *ROOT.glob("docs/**/*.md"),
@@ -178,10 +227,6 @@ def main():
         *SKILL.rglob("*.md"),
     }
     documents = {path: path.read_text(encoding="utf-8") for path in sorted(paths)}
-    failures = []
-
-    def report(path, line, message):
-        failures.append(f"{path.relative_to(ROOT)}:{line}: {message}")
 
     check_metadata(documents.get(SKILL / "SKILL.md", ""), report)
     check_release_files(report)
@@ -190,7 +235,9 @@ def main():
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    print(f"Validated skill metadata, {links} local links, {rule_count} rules, "
+    if args.write_manifest:
+        MANIFEST.write_bytes(manifest)
+    print(f"Validated the payload manifest, skill metadata, {links} local links, {rule_count} rules, "
           f"and {checklist_count} Anti-Slop checks across {len(documents)} Markdown files.")
     return 0
 

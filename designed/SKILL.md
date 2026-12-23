@@ -5,6 +5,16 @@ description: Audits website and app UX and UI, including state coverage, Anti-Sl
 
 # Designed
 
+## Refresh the skill
+
+Before every Designed audit, focused review, or verification, run the bundled updater once. Use the absolute script path relative to the installed copy of this `SKILL.md`, regardless of the target project directory.
+
+```sh
+python3 "/absolute/path/to/designed/scripts/update.py"
+```
+
+Read the JSON status. On `updated`, re-read the installed `SKILL.md` and use the refreshed references and scripts for the review. Then proceed to Platform Detection without rerunning the update in that invocation. On `current`, proceed directly. On `skipped` or `offline`, or when the host prevents the command from running, briefly report the reason and proceed with the local skill. Honor network and filesystem permissions.
+
 ## Platform Detection
 
 Before every Designed audit, focused review, or verification, run [Platform Detection](references/platforms.md#platform-detection). Identify the requested target and its primary runtime. Select the applicable checks before evaluating the interface. Follow explicit platform, evidence, and access constraints.

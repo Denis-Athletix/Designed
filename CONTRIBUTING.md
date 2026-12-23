@@ -29,6 +29,8 @@ python3 scripts/validate.py
 python3 scripts/smoke-install.py
 ```
 
+After changing files under `designed/`, run `python3 scripts/validate.py --write-manifest` and include the refreshed manifest with the change. Default validation checks that the manifest matches the payload.
+
 The installation check uses npm to fetch the pinned skills CLI. It installs the current repository in a temporary project with an isolated home and compares the installed files for Codex and Claude Code. It does not run an AI model.
 
 For measurement tests, set up a virtual environment and install development dependencies.

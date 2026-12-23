@@ -18,13 +18,19 @@ Open a terminal in the **project you want to review**. The installer requires No
 npx --yes skills@1.12.1 add Denis-Athletix/Designed --skill designed --agent codex claude-code -y
 ```
 
-For one agent, keep only its name after `--agent`. For a local checkout, replace `Denis-Athletix/Designed` with the absolute path to the repository root. To install manually, copy the entire [designed](designed/) directory into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Keep `SKILL.md`, `references/` and `scripts/` together inside `designed/`.
+For one agent, keep only its name after `--agent`. For a local checkout, replace `Denis-Athletix/Designed` with the absolute path to the repository root. To install manually, copy the entire [designed](designed/) directory into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Keep the full directory, including `manifest.json`, together.
 
 Start a new session in the target project. In Codex, select `$designed`. In Claude Code, invoke `/designed`. Then give the agent a prompt like this one.
 
 > Audit the project search screen on desktop and mobile. Search for Atlas, apply the Archived filter and recover from zero results. Use sample data. Separate UX and UI findings. Show what you tested and wait for approval before editing.
 
 You can also attach a screenshot. It can establish visual evidence. Interaction, recovery and keyboard behavior need a working interface or other direct evidence.
+
+## Automatic updates
+
+Each audit, focused review and verification checks the `main` branch of `Denis-Athletix/Designed` on GitHub. The updater uses Git and Python 3.10 or later. It runs from the installed skill when the agent starts the review. An intact installed copy can be replaced with the upstream files after they match the published manifest. A skill linked to a dedicated Designed checkout can update when the checkout is on a clean `main` and Git can fast-forward it. Modified installations and checkouts keep their local changes. If the network or update is unavailable, the review uses the installed version.
+
+The publisher's new instructions and scripts can become active in your next review. Install Designed from this upstream only if you trust the repository to supply those files. Older installations without the updater need a one-time reinstall using the installation command above.
 
 ## More before and after examples
 
@@ -56,7 +62,7 @@ The first three comparisons are illustrative layouts with fictional data. The se
 
 Designed numbers findings across **UX** and **UI**. Each finding includes severity, evidence, impact, a proposed change and a repeatable check. Coverage identifies tested states and gaps. After you approve specific items, ask the agent to implement them and verify the original findings.
 
-- Every review starts with [Platform Detection](designed/references/platforms.md#platform-detection). Designed checks the target in its actual runtime and reports tested surfaces, window sizes, and gaps. Hybrid apps require coverage of both the shell and embedded content when both are in scope.
+- After the update check, every review runs [Platform Detection](designed/references/platforms.md#platform-detection). Designed checks the target in its actual runtime and reports tested surfaces, window sizes, and gaps. Hybrid apps require coverage of both the shell and embedded content when both are in scope.
 - [Dashboard checks](designed/references/rules.md#dashboard-metrics) start with the reader's decision. They check comparable periods and definitions, then reconcile the headline figures with charts and detail records.
 
 ## Choose a review

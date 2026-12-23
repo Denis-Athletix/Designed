@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Update Designed automatically before each review. Validate the installed files and preserve local modifications when an update cannot safely apply.
 - Extend existing rules for floating labels, radio selections, theme settings, adaptive list rows, sign-in dialogs, animated menu triggers, button transformations, reactions, floating action groups, carousel selection, color vision differences, and inline editing.
 - Add web measurement candidates for floating labels that cover field values, action movement between states, inconsistent carousel indicators, row action overflow, and obstruction in open menus.
 - Add Quick, Audit, and Deep modes with a scoped screen inventory, rule and state coverage, and evidence for findings. Require independent coverage review for Deep and validate audit reports and post-fix checks with a local script.
