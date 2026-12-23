@@ -65,7 +65,9 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 
 | Prompt | Use it for |
 | --- | --- |
-| `designed audit` | A full journey, visual review, state coverage and Anti-Slop pass |
+| `designed quick` | The current screen, its main task and a sample of reachable states |
+| `designed audit` | The default review of all screens and tasks in scope, including state coverage and Anti-Slop |
+| `designed deep` | A project or feature inventory, high-risk combinations, full rule accounting and an independent coverage review |
 | `designed ux` | Decisions, interruption, recovery and completion |
 | `designed ui` | Visual hierarchy, readability, spacing, responsive layout and Anti-Slop |
 | `designed states` | Empty, loading, populated, error, success and other applicable states |
@@ -77,6 +79,18 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed verify` | Read-only rechecks by original finding number |
 
 The [skill](designed/SKILL.md) draws on 148 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, component variants, and adaptation to container width. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+
+## Verify audit coverage
+
+In `quick`, `audit`, and `deep`, Designed inventories the agreed scope and records planned checks before inspecting the interface. It then records what it observed, what it could not verify, and why some checks do not apply. A [local validator](designed/scripts/validate-audit.py) compares those results against the planned screens, states and rule groups. Deep audits include a separate reviewer who checks the inventory and evidence.
+
+The coverage summary marks missing checks as **PARTIAL**. **COMPLETE** describes coverage of the declared scope and can include findings. After fixes, Designed runs the original checks again and records their new results. See the [coverage procedure](designed/references/audit.md).
+
+Try a Quick audit of project search with the [sample plan](examples/audit/plan.json) and [sample report](examples/audit/report.json). Run this command from the repository root.
+
+```sh
+python3 designed/scripts/validate-audit.py examples/audit/plan.json examples/audit/report.json
+```
 
 ## Optional measurements
 

@@ -17,7 +17,9 @@ Treat the phrases below as natural language requests. Follow the specified scope
 
 | Request | Scope and starting rules |
 |---|---|
-| `designed audit` | Trace the task and independently inspect its screens. Start with [User journeys](references/ux.md), then use [Screen review](references/screen.md) and the [Anti-Slop checklist](references/anti-slop.md). Always run the [State Coverage Audit](references/states.md). |
+| `designed quick` | Review the current screen and its primary task. Sample reachable states and run an Anti-Slop pass within this screen. |
+| `designed audit` | Review every screen and task in the agreed scope. Trace [User journeys](references/ux.md), inspect [Screens](references/screen.md), and run the full applicable [State Coverage Audit](references/states.md) and [Anti-Slop pass](references/anti-slop.md). This is the default. |
+| `designed deep` | Inventory the whole requested product or explicitly bounded area. Run the standard audit with high-risk state combinations and an independent coverage review. |
 | `designed states` | Run a focused [State Coverage Audit](references/states.md) of applicable states, transitions, and high-risk combinations. Cover UI and UX unless explicitly scoped to one. |
 | `designed ux` | Trace entry, decisions, completion, failure, and recovery using User journeys. Exercise relevant interactive states. Use component and workflow rules only where they explain task behavior. |
 | `designed ui` | Limit the review to rendered screens and components. Start with Screen review and the Anti-Slop checklist, then apply relevant component rules. |
@@ -27,6 +29,8 @@ Treat the phrases below as natural language requests. Follow the specified scope
 | `designed stress-test` | Start at UX-06 and SCREEN-02. Check applicable failure, recovery, and content or layout extremes. |
 | `designed consistency` | Start at SCREEN-13. Compare equivalent roles and states across available screens, components, and workflows. Use [PROMO-01](references/commerce.md#promo-01--consistent-conditions-and-numeric-promises) for eligibility conditions and numeric promises such as quotas. |
 | `designed verify` | Recheck existing findings using their original rules and conditions. Follow the read-only verification procedure below. |
+
+For `quick`, `audit`, and `deep`, follow [Audit coverage and verification](references/audit.md). Inventory the scope and record the planned checks before testing. Run the audit validator on the evidence and use its outcome as the reported status. Keep each known gap visible.
 
 Use [Components](references/rules.md) for interface patterns such as forms, navigation, and tables. Use [Interactive controls](references/controls.md) for behavior such as filtering, editing, and gestures. Use [Workflows](references/workflows.md) for onboarding, sharing, and messaging. Use [Commerce](references/commerce.md) for discovery, product selection, carts, checkout, payments, and billing. Apply relevant rules to both task behavior and visual presentation. Judge a missing feature only when the evidence shows that the task requires it.
 
@@ -54,7 +58,7 @@ Use the brief, supplied materials, and observed interface to identify the audien
 
 For relevant UI checks, web UX overflow checks, and verification, run available automated measurements when the inputs and task scope permit. Use [Measurements](references/measurements.md) to choose the tool and interpret the evidence. Follow the web measurement procedure for in-scope UX overflow even when visual review is out of scope. Measure the exact authorized app window on macOS or the foreground test app's viewport on an explicitly authorized iOS Simulator. Confirm geometry against the visible interface. Respect explicit no-code and read-only constraints.
 
-For `designed audit` and `designed states`, inventory applicable states and use available tools to explore them within the user's authorization. Report coverage separately from findings. In `designed audit` and `designed ux`, check representative populated views. Expand relevant controls and error lists when safe, then follow the task through those states at relevant sizes. In `designed ui`, inspect in-scope rendered states for visual issues. Other review modes keep their focused scope. Apply the State Coverage Audit within that scope when requested as a modifier.
+For `designed quick`, `designed audit`, `designed deep`, and `designed states`, inventory applicable states within the selected depth and use available tools to explore them within the user's authorization. Report coverage separately from findings. In the three audit modes and `designed ux`, check representative populated views. Expand relevant controls and error lists when safe, then follow the task through those states at relevant sizes. In `designed ui`, inspect in-scope rendered states for visual issues. Other review modes keep their focused scope. Apply the State Coverage Audit within that scope when requested as a modifier.
 
 1. Preserve files, designs, and interfaces during the audit. Inspect the supplied views or running interface at the requested sizes and states. Distinguish visible evidence, reproduced behavior, and hypotheses. Use authorized test data and environments for checks that require state changes. Stop before live payments, submissions, messages, or record changes unless separately authorized.
 2. Use **UX findings** for issues reaching, completing, or recovering within a task. Use **UI findings** for separately observable visual problems. Whenever the review checks both UX and UI, include both headings even if one area has no findings. Whenever the review covers UI evidence, open **UI findings** with a brief statement of the intended direction, what to preserve, and the recommended visual change level with its reason.
@@ -83,7 +87,7 @@ Use this sequence whenever visual review is in scope.
 2. **Identify what to preserve.** Use SCREEN-07 to look for a recognizable detail that helps users understand the product. If present, explain what it communicates and where it belongs.
 3. **Review composition.** Use SCREEN-01 and SCREEN-02 to inspect the whole rendered view before zooming in on components. Follow the reading order through the main action and its result. Recheck grouping when content wraps or panels move.
 4. **Compare equivalent elements.** After inspecting components, use SCREEN-13 to compare the same roles and values across regions, states, and screens. Distinguish purposeful variation from drift.
-5. **Run the Anti-Slop pass.** For `designed audit`, `designed ui`, and `designed anti-slop`, assess each applicable checklist item against the rendered evidence. Note material limits. Use the canonical rule IDs in findings and count a shared cause once.
+5. **Run the Anti-Slop pass.** For the three audit modes, `designed ui`, and `designed anti-slop`, assess each applicable checklist item against the rendered evidence. Note material limits. Use the canonical rule IDs in findings and count a shared cause once.
 6. **Recommend the smallest justified level.** Base it on the cause and impact. A preference, isolated pixel difference, or unfamiliar style alone does not justify a change. When evidence is insufficient, state the missing check and withhold a verdict.
 
 | Level | When to recommend it |
@@ -117,6 +121,7 @@ Report each existing issue once under its original number. If a check reveals a 
 2. Run Platform Detection before verification. Re-run affected tasks from their normal entry through the outcome and relevant recovery paths. Recheck affected states, transitions, and risk combinations using the same procedure as in Verify. Compare visual changes before and after at the same sizes and states. Recheck composition, affected peers, defining product cues, and original breakpoints.
 3. After any agent edit to the interface, rerun the applicable [Anti-Slop checks](references/anti-slop.md) on the updated render before reporting completion. Include newly introduced elements, affected peers, and relevant states. Fix regressions within the approved scope and recheck the result. If a render or state is unavailable, report the missing check as **Unverified**.
 4. Test changed interactions with keyboard and touch where supported. Check reduced motion when animation changes. Report implementation and verification by finding number using the statuses above.
+5. When changes follow a structured audit, add each implemented finding and its fresh verification evidence to the coverage report. Rerun the audit validator and report the updated status. Keep the original audit results and finding numbers as the baseline.
 
 ## Rule maintenance
 

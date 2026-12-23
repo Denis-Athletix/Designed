@@ -1,0 +1,83 @@
+{
+  "mode": "quick",
+  "scope": "Project search before redesign, from the initial empty result to keyboard recovery. Chromium at 1280 × 720 CSS pixels.",
+  "platform": "web",
+  "inventory": [
+    {
+      "id": "project-search",
+      "source": "examples/before.html, main > section.panel. The status picker and results are regions of this single screen."
+    }
+  ],
+  "checks": [
+    {
+      "id": "platform",
+      "screen": "project-search",
+      "group": "platform",
+      "subject": "Local browser runtime",
+      "state": "Initial render",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Local file navigation",
+      "rules": []
+    },
+    {
+      "id": "inventory",
+      "screen": "project-search",
+      "group": "inventory",
+      "subject": "Search panel, filter menu, and results",
+      "state": "Initial render and filter expansion",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Keyboard",
+      "rules": []
+    },
+    {
+      "id": "ui-empty-contrast",
+      "screen": "project-search",
+      "group": "ui",
+      "subject": "Empty-state explanation contrast",
+      "state": "Atlas has zero visible results",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Computed styles",
+      "rules": ["SCREEN-04"]
+    },
+    {
+      "id": "ux-recover-atlas",
+      "screen": "project-search",
+      "group": "ux",
+      "subject": "Recover the Atlas result and preserve the query",
+      "state": "Archived filter active → all statuses",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Keyboard",
+      "rules": ["SEARCH-01", "UX-06"]
+    },
+    {
+      "id": "slop-01",
+      "screen": "project-search",
+      "group": "anti-slop",
+      "subject": "Grouping of query, filter, and results",
+      "state": "Closed filter with zero results",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Visual inspection",
+      "rules": ["SLOP-01", "CARD-02"]
+    },
+    {
+      "id": "state-populated",
+      "screen": "project-search",
+      "group": "states",
+      "subject": "Result after clearing status restriction",
+      "state": "One matching project",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Keyboard",
+      "rules": ["SEARCH-01"]
+    },
+    {
+      "id": "state-no-match",
+      "screen": "project-search",
+      "group": "states",
+      "subject": "Result after editing the query",
+      "state": "No matching projects with all statuses active",
+      "size": "1280 × 720 CSS pixels",
+      "input": "Keyboard",
+      "rules": ["SEARCH-01"]
+    }
+  ]
+}

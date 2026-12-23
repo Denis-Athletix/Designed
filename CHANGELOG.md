@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add Quick, Audit, and Deep modes with a scoped screen inventory, rule and state coverage, and evidence for findings. Require independent coverage review for Deep and validate audit reports and post-fix checks with a local script.
 - Add a Design Systems rulebook for semantic tokens, independently adjustable themes, component variant coverage, and layout within different containers.
 - Extend checks for sidebar and mobile navigation, inbox triage, keyboard shortcuts, sample content, and accessible account entry and password recovery.
 - Refine typography, button sizing, action labels, dark-theme accents, carousel navigation, date selection, chart comparisons, and transitions between related views.

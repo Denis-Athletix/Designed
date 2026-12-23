@@ -1,6 +1,6 @@
 # State Coverage Audit
 
-Run this procedure for `designed states` and every `designed audit`, including open-scope reviews. Follow the requested task, platform, and UI or UX scope. Use existing rule IDs for findings.
+Run this procedure for `designed states` and all three [audit modes](audit.md). In Quick, sample the current screen and its primary task. Follow the requested task, platform, and UI or UX scope. Use existing rule IDs for findings.
 
 ## Inventory applicable states
 
