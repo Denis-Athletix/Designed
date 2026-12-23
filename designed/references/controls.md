@@ -14,15 +14,22 @@
 
 - **When** — Users browse a paged list or load additional results in batches.
 - **Avoid** — Displaying only unlabeled arrows, shifting rows under a user as they load, or appending indefinitely above a footer users need.
-- **Do** — Show the current page and total when known, or the loaded count and whether more results are available. Use a clear Load more action when users need a stopping point or access to the footer. Keep existing rows in place while loading and show a clear end state. For shareable lists, put the page or stable cursor in the URL. On return from a detail view, restore both the loaded items and the previously opened row when possible.
-- **Verify** — Open a result several pages deep and go back. Refresh and open a shared page URL. Check pending, failed, and final-page states, including continued access to the footer.
+- **Do** — Show the current page and total when known, or the loaded count and whether more results are available. Use a clear Load more action when users need a stopping point or access to the footer. Keep existing rows in place while loading and show a clear end state. For shareable lists, put the page or stable cursor in the URL. On return from a detail view, restore both the loaded items and the previously opened row when possible. In a numbered results view, show the visible item range and total when these values help users know where they are.
+- **Verify** — Open a result several pages deep and go back. Refresh and open a shared page URL. Check pending, failed, and final-page states, including continued access to the footer. Check that the stated range matches the visible rows on a short final page.
 
 ### FILTER-01 — Applied values and result updates
 
 - **When** — Filters change which items appear in a result list or grid.
 - **Avoid** — Hiding applied values inside a closed filter panel, requiring users to scroll to the top of long results to see or change their filters, or silently reverting filters after refresh. Keep readable results available while they update.
-- **Do** — Show removable applied values next to the results and offer Clear all when several can be active. On long result views, keep the filter controls and applied values reachable from the current scroll position. Use available space to choose between persistent controls and a compact trigger that makes active filters apparent and exposes their values. Keep fixed controls clear of content and keyboard focus. Show option counts only if they reflect the current query and other constraints. Keep the previous results visible during a refresh and mark them as updating. If a mobile panel stages multiple changes, distinguish draft values and show the matching count on Apply when it is available. Store shareable filter state in the URL.
-- **Verify** — Apply and remove individual values, including on mobile. Deep in long results, find the active values and revise or clear them without first returning to the top. Check reachability by touch and keyboard where supported. Check that closing the panel does not apply drafts, an older response cannot replace a newer one, and Back and refresh restore the applied state.
+- **Do** — Show removable applied values next to the results and offer Clear all when several can be active. On long result views, keep the filter controls and applied values reachable from the current scroll position. Use available space to choose between persistent controls and a compact trigger that makes active filters apparent and exposes their values. Keep fixed controls clear of content and keyboard focus. Show option counts only if they reflect the current query and other constraints. Keep the previous results visible during a refresh and mark them as updating. If a mobile panel stages multiple changes, distinguish draft values and show the matching count on Apply when it is available. Store shareable filter state in the URL. Keep multi-value filter logic understandable. In a faceted list, reflect whether several values in one group broaden or narrow matches. For an empty result with a known corrective change, offer that change and show its effect when the current data supports a count.
+- **Verify** — Apply and remove individual values, including on mobile. Deep in long results, find the active values and revise or clear them without first returning to the top. Check reachability by touch and keyboard where supported. Check that closing the panel does not apply drafts, an older response cannot replace a newer one, and Back and refresh restore the applied state. Combine two values in one group and add a constraint from another. Produce zero results and check the suggested change against the count it actually restores.
+
+### TREE-01 — Hierarchy, expansion, and child loading
+
+- **When** — Users navigate a hierarchy in place, such as a file tree.
+- **Avoid** — Making nesting depth ambiguous, blocking the full tree while one branch loads, or losing focus when nodes appear.
+- **Do** — Show parent and child relationships with indentation and optional guides. Expose expansion separately from selection. Follow the platform's keyboard conventions to move between visible rows, expand a parent and reach its children. Keep loading and recovery local to the branch. Preserve reachability at deep nesting levels and narrow widths. Use DRAG-01 for nested drop targets.
+- **Verify** — Traverse several levels by keyboard, expand a slow branch and open another item while it loads. Collapse a branch with focus inside it and confirm focus returns to the relevant parent. Simulate a failed child load and check branch recovery.
 
 ## Menus and commands
 
@@ -102,8 +109,8 @@
 
 - **When** — A button copies a specific value to the clipboard.
 - **Avoid** — Showing success before the write completes or copying presentation characters that break the value when pasted.
-- **Do** — Name the value being copied when the target is unclear. Copy the intended string, including any meaningful line breaks. On success, show a brief visible confirmation and announce it without moving focus. On failure, explain the problem and offer manual copying when possible.
-- **Verify** — Paste the copied value into its intended destination, repeat the action, and simulate denied clipboard access. Confirm that only a successful write announces success.
+- **Do** — Name the value being copied when the target is unclear. Copy the intended string, including any meaningful line breaks. On success, show a brief visible confirmation and announce it without moving focus. On failure, explain the problem and offer manual copying when possible. Reset brief confirmation so a subsequent successful copy can show a fresh result. Keep the action usable while confirmation is visible.
+- **Verify** — Paste the copied value into its intended destination, repeat the action, and simulate denied clipboard access. Confirm that only a successful write announces success. Repeat the copy before and after the previous confirmation expires.
 
 ## Pointer and touch interactions
 
@@ -121,8 +128,8 @@
 
 - **When** — A movable divider controls the width of adjacent panes.
 - **Avoid** — Making a thin decorative line the full hit target, permitting unusably narrow slivers, or restoring a saved width that clips the current viewport.
-- **Do** — Give the divider a larger interaction area, a resize cursor, and an accessible name and value. Clamp widths to usable bounds. Keep dragging active when the pointer leaves the handle. If collapsing is available, provide a clear reopen control and restore the last usable width. Support keyboard resize increments and adapt persisted widths to the available window.
-- **Verify** — Drag beyond both bounds, cancel a drag, resize by keyboard, collapse and reopen, then reload at a smaller width.
+- **Do** — Give the divider a larger interaction area, a resize cursor, and an accessible name and value. Clamp widths to usable bounds. Keep dragging active when the pointer leaves the handle. If collapsing is available, provide a clear reopen control and restore the last usable width. Support keyboard resize increments and adapt persisted widths to the available window. Keep resize feedback active when the pointer crosses embedded content or selectable text. Release any temporary pointer capture or interception on completion or cancellation.
+- **Verify** — Drag beyond both bounds, cancel a drag, resize by keyboard, collapse and reopen, then reload at a smaller width. Drag across an embedded frame or selectable text where present. Interrupt the drag and confirm that inputs and normal pointer feedback are restored.
 
 ### SWIPE-01 — Reveal, commit, and recover
 
@@ -139,7 +146,8 @@
 - **Avoid** — Making users guess the target, shifting the destination at release, or requiring drag as the only way to move an item.
 - **Do** — Signal pickup and show the intended destination before release. In ordered lists, indicate the insertion position and reserve space when it prevents a jump. Mark unavailable targets with a reason. Provide cancellation and a keyboard-accessible Move or reorder action. After a reversible move, offer undo with the item and destination identified.
   - **Lift and insertion gap** — A lifted row can follow the pointer while a gap moves between valid insertion positions. Move the gap when the intended index changes and keep it stable while the pointer pauses. Commit only when the pointer releases over the valid position shown in the preview. On cancellation, restore the original order and focus.
-- **Verify** — Reorder a long list, move between groups, cancel, and attempt an invalid drop. If the gap moves, reverse direction across rows and pause near a boundary. Check that the drop matches the preview and a canceled drag restores the order. Use the equivalent action by keyboard and confirm that ordering and focus stay correct.
+  - **Nested drop targets** — When users can move items into collapsed groups, consider revealing valid child destinations after a deliberate hover. Preserve a usable cancel path and offer the same destinations in a Move control.
+- **Verify** — Reorder a long list, move between groups, cancel, and attempt an invalid drop. If the gap moves, reverse direction across rows and pause near a boundary. Check that the drop matches the preview and a canceled drag restores the order. Use the equivalent action by keyboard and confirm that ordering and focus stay correct. Pass quickly across a collapsed target, then pause over it and choose a nested destination. Repeat with the equivalent Move control.
 
 ### REFRESH-01 — Pull threshold and stable results
 

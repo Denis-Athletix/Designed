@@ -71,6 +71,10 @@ Use actual app window width in dp and account for height, posture, and obstructi
 - **Window controls and size changes (SCREEN-02, UX-04).** Keep content, commands, and drag regions clear of system caption controls. Test freeform resize and maximize or restore where available. Include a short window, one at minimum supported width, and any transition between navigation treatments. Where multiple windows are supported, check the selected item, app title, and draft in each window. For an Android app on ChromeOS, use the app window as the surface under review.
 - **Pointer, shortcuts, and focus (HOVER-01, MENU-01, SCREEN-12, UX-09).** Check hover and relevant pointer shapes, scroll-wheel or trackpad input, secondary click for context actions, and focus order between panes. Test applicable editing shortcuts and repeat core actions with a keyboard alone. Verify that an input change or a move to another window preserves work and identifies the current focus when the user returns.
 
+## Foldable and posture changes
+
+- **Visible regions and continuity (SCREEN-02, UX-04, UX-10).** Use the window and unobstructed regions available in the current posture. Fit controls within those regions or adapt pane placement when a fold or hinge divides them. If more unobstructed width becomes available, consider keeping the primary item and its supporting context visible together. Verify each supported configuration on a relevant device or emulator. Fold, unfold, or move between single and split views while a selection, draft, or cart is active. Check that the active item, input, task step, and exit remain reachable.
+
 ## Web and hybrid surfaces
 
 - **Browser controls and history (UX-04, NAV-02).** Check browser Back and Forward, direct URLs, reload, and applicable link behavior. Use viewport width and browser zoom to test reflow. A web app can use platform-inspired components while retaining ordinary browser navigation, link semantics, and keyboard behavior.

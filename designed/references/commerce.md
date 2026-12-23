@@ -102,15 +102,15 @@ Use [UX-16](ux.md#ux-16--recommendations-that-fit-the-current-task) for compatib
 
 - **When** — Shipping, promotions, taxes or add-ons can alter a purchase.
 - **Avoid** — A low headline price followed by undisclosed fees, stale delivery estimates or a pay button showing a different total.
-- **Do** — Show known charges early. Ask for the minimum information needed to estimate variable costs. Label estimates and update them when the destination or quantity changes. Keep the order summary accessible at payment. Make changed totals apparent before commitment.
-- **Verify** — Change the address, remove a discount and revise quantity. Compare line items, currency, final action and sandbox payment amount.
+- **Do** — Show known charges early. Ask for the minimum information needed to estimate variable costs. Label estimates and update them when the destination or quantity changes. Keep the order summary accessible at payment. Make changed totals apparent before commitment. State the expected arrival date or date range as soon as the destination and shipping method allow it. Label estimates and make changes to availability or timing apparent alongside changes to cost.
+- **Verify** — Change the address, remove a discount and revise quantity. Compare line items, currency, final action and sandbox payment amount. Change delivery method or destination and check that the stated arrival and cost stay in agreement through payment.
 
 ### PAYMENT-01 — Card entry and express methods
 
 - **When** — A checkout accepts cards alongside supported wallets.
 - **Avoid** — Making wallet users fill out card fields, assuming every number has the same length or moving the caret to the end after an edit.
-- **Do** — Surface eligible express methods before redundant fields. Use the payment provider’s supported controls. Accept formatted paste, group digits for the recognized format and allow correction in place. Defer incomplete-number errors until field exit or submission.
-- **Verify** — Use provider test values of different lengths. Paste with separators, replace a middle digit and switch methods. Check that only relevant fields block completion.
+- **Do** — Surface eligible express methods before redundant fields. Use the payment provider’s supported controls. Accept formatted paste, group digits for the recognized format and allow correction in place. Defer incomplete-number errors until field exit or submission. If showing a recognized card brand helps users verify entry, update it from the current digits. Treat brand recognition as a hint separate from card validity.
+- **Verify** — Use provider test values of different lengths. Paste with separators, replace a middle digit and switch methods. Check that only relevant fields block completion. Change the prefix of an incomplete test number and confirm that the brand cue updates without implying acceptance.
 
 ### PAYMENT-02 — One payment per intent
 
@@ -123,5 +123,5 @@ Use [UX-16](ux.md#ux-16--recommendations-that-fit-the-current-task) for compatib
 
 - **When** — A subscriber reviews billing or changes a plan.
 - **Avoid** — Hiding the next charge under the plan name or mixing a prorated charge today with the future rate.
-- **Do** — Show next amount and date, payment method warnings and an update route. Separate today’s charge or credit from the recurring amount and effective date. Let users locate invoices by date, amount and status and retrieve available receipts.
-- **Verify** — Compare an upgrade, scheduled downgrade and expiring payment method. Check the preview against the resulting test invoice and renewal schedule.
+- **Do** — Show next amount and date, payment method warnings and an update route. Separate today’s charge or credit from the recurring amount and effective date. Let users locate invoices by date, amount and status and retrieve available receipts. Show the trial end, first charge, and cancellation deadline when a trial converts to a paid plan. When a pre-charge reminder is supported, send it early enough for the offered cancellation route to remain usable. Apply UX-08 to cancellation.
+- **Verify** — Compare an upgrade, scheduled downgrade and expiring payment method. Check the preview against the resulting test invoice and renewal schedule. Run a sandbox trial to its scheduled end. Check any supported reminder and confirm whether canceling before the cutoff prevents the charge.

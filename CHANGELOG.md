@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add checks for keyboard navigation and loading in trees, shared presence and editing locks, and workflow limits on boards.
+- Extend guidance for foldable layouts, asynchronous validation, date ranges, whole-card navigation, drag recovery, billing, media previews, and visual hierarchy.
+- Refine research recruitment and evidence checks. Separate demonstrated behavior from recording presentation when maintaining rules.
+
 - Extend component checks for content swaps, long labels, changing grid columns, text decorations, image crops, translucent surfaces, and fixed actions above the keyboard.
 - Check touch alternatives, disclosure reflow, loading feedback, expansion continuity, variant choices, and instance overrides.
 - Review page structure against visitor questions and evidence for persuasive claims. Strengthen Anti-Slop checks for glass effects, decorative underlines, formulaic sections, and distracting motion.

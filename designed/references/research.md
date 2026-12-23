@@ -11,21 +11,25 @@ Use this guide when recording UX evidence or deciding what a review should test 
 | **Hypothesis** | A plausible explanation or user effect inferred from incomplete evidence. | State what you expect to see, the people or tasks concerned, and what evidence could support or challenge it. Keep it outside numbered findings. |
 | **Research needed** | A decision depends on evidence the audit cannot obtain. | Name the missing evidence, an appropriate method, and which decision it would inform. Mark any corresponding audit check unverified. |
 
-A visible overlap can be observed in a screenshot. A form that loses data after Back is reproduced by entering data and taking that path. The claim that first-time users miss the Back action is a hypothesis until supported by evidence about those users. Predicted attention maps, simulated personas, and generated user responses can suggest what to test. Use direct observations or authorized research to establish actual behavior.
+A visible overlap can be observed in a screenshot. A form that loses data after Back is reproduced by entering data and taking that path. The claim that first-time users miss the Back action is a hypothesis until supported by evidence about those users. Predicted attention maps, simulated personas, and generated user responses can suggest what to test. Use direct observations or authorized research to establish actual behavior. An agent can exercise a prototype or a scripted path and reveal reproducible interface behavior. Record that run as a synthetic test. Use sessions with representative people to assess whether people discover the path, understand it, or choose it independently.
 
 Use the [audit report format](audit.md#4-reconcile-the-plan-and-report) to record evidence kinds. When the evidence supports only a hypothesis or a request for research, keep the audit check unverified and state what would verify it.
 
 ## Plan the inquiry
 
-1. **Name the decision.** Write the unresolved question, affected task and audience, and the observation that would change your recommendation. Define how success or failure will be judged before collecting new evidence.
+1. **Name the decision.** Write the unresolved question, affected task and audience, and the observation that would change your recommendation. Record the user segment, the user problem, and the product outcome the change should affect. Define how success or failure will be judged before collecting new evidence. Where an outcome is measurable, record its current baseline and plan to compare it with the same measure after the change.
 2. **Match the method.** Observe representative people doing the task to locate friction and learn how it arises. Use interviews to understand expectations and past behavior. Use authorized analytics or a structured test when the question is how often a measurable event occurs, which paths users take, or whether outcomes differ between groups.
 3. **Collect respectful evidence.** Explain the purpose, participation, and use of the data. Obtain consent for participation and recording as applicable. Use test accounts and realistic sample data for sensitive tasks. Collect only the details needed and use redacted or aggregated notes in the report. Follow project access and retention rules.
 4. **Compare sources.** Use more than one kind of evidence when a decision depends on both prevalence and cause. For example, combine completion and recovery counts with observed task attempts. Look for conflicting results and report what each source covers. A frequency measurement alone establishes how often an event happened under its measurement rules.
 5. **Decide and recheck.** Apply the agreed decision criterion. Record any uncertainty that could change the decision. Measure the same task again under comparable conditions after a change.
 
+### Recruit for the decision
+
+Define who can give evidence about the target task and document how participants were recruited. Use communities, referrals, or survey follow-up only when those routes reach the intended participants. Invite survey respondents to opt in separately for contact. Record where recruitment favors a subgroup and which intended perspectives are missing.
+
 ### Neutral sessions
 
-Present a goal in the participant's own terms and let them choose the route. Ask open questions, such as “What did you expect to happen here?” Prefer a recent real example when asking about past behavior. Give the participant time to finish. Ask them to clarify in their own words. Record observed actions and participant statements separately from interpretations. Record any help given before completion.
+Present a goal in the participant's own terms and let them choose the route. Ask open questions, such as “What did you expect to happen here?” Prefer a recent real example when asking about past behavior. Give the participant time to finish. Ask them to clarify in their own words. Record observed actions and participant statements separately from interpretations. Record any help given before completion. Prepare equipment and consent materials in advance. Note reactions in neutral language and make space for pauses or disagreement.
 
 ### Reduce bias in interviews and task tests
 
@@ -35,7 +39,7 @@ Write your assumptions and the evidence that would challenge them before the ses
 
 ### Synthesize observations into themes
 
-Capture one observation per note with its task, conditions, and anonymized evidence ID. Group related notes by patterns that emerge in the data. Name each group by the user goal or problem it captures. Keep exceptions and competing explanations visible. Trace each conclusion back to its notes. Prioritize themes by impact and supported frequency within the sample. A cluster of notes may come from one attempted task or participant, so count distinct observations using the unit defined for that study.
+Capture one observation per note with its task, conditions, and anonymized evidence ID. Group related notes by patterns that emerge in the data. Name each group by the user goal or problem it captures. Keep exceptions and competing explanations visible. Trace each conclusion back to its notes. Prioritize themes by impact and supported frequency within the sample. A cluster of notes may come from one attempted task or participant, so count distinct observations using the unit defined for that study. Debrief and organize notes soon after each session. For a large study, synthesize in phases or by the segments relevant to the decision. Compare segment findings under common task definitions and preserve evidence that crosses groups or disagrees with the emerging themes.
 
 ### Test the order of decision content
 

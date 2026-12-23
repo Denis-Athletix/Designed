@@ -8,9 +8,10 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 - **When** — A new user must set up a product or grant access.
 - **Avoid** — A tour before the first task, permission prompts without context or invented progress.
-- **Do** — Ask only for information needed for the next useful result. Demonstrate the first action at its control. Request access when the feature needs it and explain why. Let users skip optional setup and resume with completed steps intact.
+- **Do** — Ask only for information needed for the next useful result. Demonstrate the first action at its control. Request access when the feature needs it and explain why. Let users skip optional setup and resume with completed steps intact. Honor a refusal for the scope offered. If a user declines an optional prompt, keep the current task available. When they choose an explicit persistent refusal, stop prompting and let them change the choice through an available control. When the product can support it, let people preview or try the first useful task before asking them to create an account. Explain which step needs an account and retain the trial work when users sign up within the permitted draft scope.
+  - **Permission recovery** — Show how the requested access serves the current action. After denial, keep the affected feature discoverable with an explanation and an available permission settings route where supported. Keep unrelated features usable.
   - **Persistent entry actions** — When introductory panels share entry actions such as sign-in or registration, keep the actions in a stable region across steps at the same viewport. Keep meaning, order, and focus predictable when panels change. Fit long labels and safe areas before fixing button positions. Apply SCREEN-04 if the introduction places text or actions over video.
-- **Verify** — Start fresh, decline permission, skip a step and return. Check that available features still work and completed work stays complete. Advance and go back at the same viewport. Compare the placement, names, focus, and reachability of persistent entry actions, including with enlarged text.
+- **Verify** — Start fresh, decline permission, skip a step and return. Check that available features still work and completed work stays complete. Advance and go back at the same viewport. Compare the placement, names, focus, and reachability of persistent entry actions, including with enlarged text. After denial, open the available settings route and return to the task. Confirm that the displayed permission state and available action agree. Decline optional access or an offer, continue the task, and revisit the triggering context. Check that any persistent refusal survives reopening. Try the first task while signed out. Continue through account creation and check that eligible work and task context carry over.
 
 ### DIALOG-01 — Choose and dismiss a layer
 
@@ -58,15 +59,29 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 - **When** — Sharing can invite people or broaden access through a link.
 - **Avoid** — Making a private object public by copying its link or presenting a pending invitation as active access.
-- **Do** — Separate named recipients and link scope. Explain what each role permits and who can open the link. Make broader access an explicit choice. Report copying separately from granting access.
-- **Verify** — Copy a restricted link, change scope and revoke it in a test workspace. Check effective access as an invited viewer and an unrelated visitor.
+- **Do** — Separate named recipients and link scope. Explain what each role permits and who can open the link. Make broader access an explicit choice. Report copying separately from granting access. Show effective access and who can change it. Where a role is fixed or inherited, explain its source and offer an available management route.
+- **Verify** — Copy a restricted link, change scope and revoke it in a test workspace. Check effective access as an invited viewer and an unrelated visitor. Inspect a fixed or inherited role and confirm that the explanation matches effective access and available actions.
 
 ### MEMBER-01 — Invitations and ownership
 
 - **When** — Teams invite, change roles or remove members.
 - **Avoid** — Ambiguous role names, surprise seat limits or removing the last owner without a successor.
-- **Do** — Show available seats and relevant costs near Invite. Distinguish pending invitations with age, resend and revoke actions where supported. Explain sensitive capabilities and what happens to owned work before removal. Require a valid ownership transfer where necessary.
-- **Verify** — Try a full workspace, an expired invite and removal of the sole owner. Check membership, seat usage and retained work after each supported action.
+- **Do** — Show available seats and relevant costs near Invite. Distinguish pending invitations with age, resend and revoke actions where supported. Explain sensitive capabilities and what happens to owned work before removal. Require a valid ownership transfer where necessary. Distinguish expired invitations from invitations that can still be accepted. Use recent activity only when it helps administrators manage seats, and label unavailable activity explicitly.
+- **Verify** — Try a full workspace, an expired invite and removal of the sole owner. Check membership, seat usage and retained work after each supported action. Compare pending and expired invitations, their actions, and their effect on seat use.
+
+### PRESENCE-01 — Shared presence and editing scope
+
+- **When** — Collaborators can work in the same document or canvas at once.
+- **Avoid** — Identifying collaborators by color alone, implying a remote pointer is live after updates stop, or letting follow mode override local navigation without a visible exit.
+- **Do** — Pair presence cues with names and distinguish viewing from an edit or lock that affects others. Show who holds an active lock and the available next action. If following is supported, identify the followed collaborator, make the mode explicit, and keep a visible way to stop. Use SAVE-01 for conflicting edits.
+- **Verify** — Join the same item from two test accounts. Identify who is present, encounter an edit conflict or lock where supported, and check what happens when the other account disconnects. Start and exit follow mode, then verify that local navigation works.
+
+### BOARD-01 — Status boards and work limits
+
+- **When** — A board organizes work into status columns or swimlanes.
+- **Avoid** — Hiding item counts, presenting a warning limit as a hard block, or compressing lanes until users lose their status context.
+- **Do** — Keep each status, count, and applicable capacity visible. Explain whether reaching a limit warns or blocks. Keep rejected moves in their original status and explain how to proceed. Preserve reachable status groups and labeled counts in compact layouts. Group by a second dimension only when users need it to track work.
+- **Verify** — Move an item into a lane near its limit, then attempt the next move. Check whether the result matches the stated policy and counts. On a narrow window, locate a collapsed or offscreen status and move an item using the equivalent DRAG-01 action.
 
 ## Messaging and live status
 
@@ -82,8 +97,8 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 - **When** — Messages arrive while a person reads a thread or sends a reply.
 - **Avoid** — Jumping away from older messages, concealing a send failure or treating a local echo as delivery.
-- **Do** — Follow new messages only when already at the end. Otherwise preserve the reading anchor and offer a new-message count that moves to the latest item. Group consecutive messages where authorship remains clear. Make exact times available without hover. Keep failure and retry next to the affected message.
-- **Verify** — Load older history as a reply arrives. Check the anchor, jump to latest, then retry one failed message and check for duplicates.
+- **Do** — Follow new messages only when already at the end. Otherwise preserve the reading anchor and offer a new-message count that moves to the latest item. Group consecutive messages where authorship remains clear. Make exact times available without hover. Keep failure and retry next to the affected message. Keep authorship clear through alignment or persistent accessible sender cues. Group nearby timestamps when grouping preserves the exact send time. If showing a typing indicator, use current typing activity and clear stale indications independently of whether a message arrives.
+- **Verify** — Load older history as a reply arrives. Check the anchor, jump to latest, then retry one failed message and check for duplicates. Compare the exact time within a message group. Stop typing, disconnect, and reconnect without sending. Check that the indicator clears without changing delivery status.
 
 ### COMPOSE-01 — Draft, attachments and streaming
 
@@ -96,12 +111,12 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 - **When** — Users record audio for a message.
 - **Avoid** — Ambiguous release-to-send behavior or requiring a sustained press for every recording.
-- **Do** — Indicate microphone activity and elapsed time. Explain what release will do before and after crossing a cancel threshold. Offer accessible start, stop and discard controls. When recording can be locked, expose the locked state and how to finish.
-- **Verify** — Deny access, interrupt recording, reverse a cancel gesture and stop hands-free. Verify the intended draft or discard outcome without sending live messages.
+- **Do** — Indicate microphone activity and elapsed time. Explain what release will do before and after crossing a cancel threshold. Offer accessible start, stop and discard controls. When recording can be locked, expose the locked state and how to finish. Tell users when the microphone is muted or input is unavailable during recording. If a reliable silence check helps, make it a prompt users can recover from without discarding the draft.
+- **Verify** — Deny access, interrupt recording, reverse a cancel gesture and stop hands-free. Verify the intended draft or discard outcome without sending live messages. Mute the input during a test recording and check that the user can identify the problem and resume or discard intentionally.
 
 ### TRACK-01 — Estimated delivery and stale updates
 
 - **When** — An order or service progresses through several externally reported stages.
 - **Avoid** — A falsely precise arrival time, an animated position without fresh location data or a status that conceals delays.
-- **Do** — Distinguish completed, current and upcoming stages. Show an estimate or range supported by the data. Indicate when tracking last updated, explain material changes and keep relevant help or order details reachable without the map.
-- **Verify** — Simulate delayed delivery, lost updates and completion. Check that stale data is identified and the final state matches the order record.
+- **Do** — Distinguish completed, current and upcoming stages. Show an estimate or range supported by the data. Indicate when tracking last updated, explain material changes and keep relevant help or order details reachable without the map. Where the handoff depends on recognizing a person or vehicle, show the relevant verified details when available. Show the active delivery instructions and an edit route while changes are accepted. Explain when those instructions are no longer editable.
+- **Verify** — Simulate delayed delivery, lost updates and completion. Check that stale data is identified and the final state matches the order record. Change delivery instructions before cutoff and compare the visible version with the saved order. After cutoff, check that users can still read the instructions and find help.

@@ -84,7 +84,7 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed consistency` | Comparable controls and patterns across screens |
 | `designed verify` | Read-only rechecks by original finding number |
 
-The [skill](designed/SKILL.md) draws on 149 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [UX research guide](designed/references/research.md) explains how to record observations, test hypotheses, reduce interview bias, and synthesize patterns without losing exceptions. The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, variant naming and coverage, adaptation to container width, and design handoff. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+The [skill](designed/SKILL.md) draws on 152 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [UX research guide](designed/references/research.md) explains how to record observations, test hypotheses, reduce interview bias, and synthesize patterns without losing exceptions. The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, variant naming and coverage, adaptation to container width, and design handoff. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
 
 ## Verify audit coverage
 

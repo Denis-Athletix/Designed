@@ -137,4 +137,6 @@ Report each existing issue once under its original number. If a check reveals a 
 
 When the user explicitly asks to update the rules, compare each candidate across the rulebooks. Consider the task, trigger, user effect, and fix. Skip concepts the rules already cover. Extend the best existing rule and keep its ID. Preserve alternatives, their conditions, and explicit user exceptions. Assign a new ID only when the candidate calls for a distinct design decision.
 
+When a tutorial supplies evidence, identify what the demonstrated interface does. Keep editor controls, captions, music, and filming layout distinct from the interface and its behavior. Treat a staged comparison as an illustration until its user effect is verified. Preserve the purpose of a technique and check whether it obscures actions, makes errors harder to recognize, or delays critical feedback.
+
 Write self-contained English. Use **When**, **Avoid**, **Do**, and **Verify** for rules. Omit attributions, external source links, and source timestamps from rulebooks and audit findings. Keep relevant evidence, reproduction details, and local references.
