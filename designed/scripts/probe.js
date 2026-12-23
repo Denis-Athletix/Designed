@@ -1,7 +1,7 @@
 (options = {}) => {
   // Snapshot this document's light DOM in CSS pixels. Range and box geometry
   // supply review hints, without sampling pixels or testing pointer activation.
-  const { selector, minTarget = 24, limit = 500, primarySelector, primaryOnly = false, compareNeighbors = false } = options;
+  const { selector, minTarget = 24, limit = 500, primarySelector, primaryOnly = false, compareNeighbors = false, compareCorners = false } = options;
   if (!Number.isInteger(limit) || limit < 1) throw new Error("limit must be a positive integer");
   if (!Number.isFinite(minTarget) || minTarget < 0) throw new Error("minTarget must be nonnegative");
 
@@ -785,6 +785,23 @@
   };
 
   const localComponents = new Map();
+  const fixedSizeContentOverflow = [];
+  const clippedComponentNodes = new Map();
+  const pixelConstraint = (node, axis) => {
+    if (!node.computedStyleMap) return null;
+    const dimension = axis === "x" ? "width" : "height";
+    const sizes = node.computedStyleMap();
+    const fixed = sizes.get(dimension);
+    const maximum = sizes.get("max-" + dimension);
+    const used = parseFloat(style(node)[dimension]);
+    if (maximum?.unit === "px" && Math.abs(maximum.value - used) <= geometryThreshold) {
+      return { property: "max-" + dimension, pixels: round(maximum.value) };
+    }
+    if (fixed?.unit === "px" && Math.abs(fixed.value - used) <= geometryThreshold) {
+      return { property: dimension, pixels: round(fixed.value) };
+    }
+    return null;
+  };
   const componentSelector = [
     "article", "aside", "fieldset", "li", "dialog", "[role~=article]", "[role~=listitem]",
     "[role~=dialog]", "[class~=card]", "[class~=panel]", controlsSelector
@@ -825,6 +842,7 @@
         crossing[axis] = true;
         const key = path(node) + axis;
         if (!localComponents.has(key) && localComponents.size < reviewLimit) {
+          if (clipped) clippedComponentNodes.set(key, node);
           localComponents.set(key, {
             selector: path(node), axis, clipped, largestExcess: 0, count: 0, samples: []
           });
@@ -2073,11 +2091,126 @@
     });
   };
 
+  const avatarTextProportion = [];
+  const modalHeaderCollision = [];
+  const cornerActionDrift = [];
+  const cornerSamples = [];
+  const avatarSelector = "[data-avatar], [class~=avatar], [class~=Avatar], [class~=user-avatar]";
+  const graphicSelector = "img, svg, [role~=img]";
+  const inspectAvatar = ({ element, rect, css, ancestors }) => {
+    if (avatarTextProportion.length === reviewLimit || !element.matches(avatarSelector) ||
+        css.writingMode !== "horizontal-tb" || ancestors.some(node => transformed(style(node)))) return;
+    const row = element.parentElement;
+    const peers = reviewChildren.get(row);
+    if (!peers || peers.length !== 2 || incompleteSubtree.has(row) || !clippedVisibleBox(element)) return;
+    // Require a single portrait slot with one adjacent text block in the same row.
+    const portrait = element.matches(graphicSelector) || css.backgroundImage !== "none" ||
+      (reviewChildren.get(element) || []).some(entry => entry.element.matches(graphicSelector));
+    if (!portrait || rect.width < rect.height * 0.8 || rect.width > rect.height * 1.25) return;
+    const label = peers.find(entry => entry.element !== element);
+    if (label.isControl || label.css.writingMode !== "horizontal-tb" || !clippedVisibleBox(label.element)) return;
+    const fragments = [...label.fragments];
+    for (const child of reviewChildren.get(label.element) || []) {
+      if (child.isControl || child.element.matches(graphicSelector)) return;
+      fragments.push(...child.fragments);
+    }
+    if (!fragments.length || fragments.length > 12) return;
+    const lines = fragments.map(fragment => fragment.top).sort((a, b) => a - b)
+      .filter((top, index, starts) => index === 0 || top - starts[index - 1] > geometryThreshold);
+    if (lines.length > 2) return;
+    const text = edgesOf(fragments);
+    const blockHeight = text.bottom - text.top;
+    const gap = Math.max(text.left - rect.right, rect.left - text.right);
+    if (gap < -tolerance || gap > 40 ||
+        Math.abs(verticalCenter(text) - verticalCenter(rect)) > Math.max(4, blockHeight * 0.25)) return;
+    const ratio = rect.height / blockHeight;
+    // Single-line identity labels commonly use a larger icon slot.
+    if (ratio >= 0.55 && ratio <= (lines.length === 1 ? 3 : 1.9)) return;
+    avatarTextProportion.push({
+      selector: path(element), textSelector: path(label.element),
+      avatarHeight: round(rect.height), textBlockHeight: round(blockHeight), lineCount: lines.length, ratio: round(ratio)
+    });
+  };
+
+  const headingSelector = "h1,h2,h3,h4,h5,h6,[role~=heading]";
+  const dialogSelector = "dialog[open], [role~=dialog], [role~=alertdialog]";
+  const inspectModalHeader = ({ element, css, rect, ancestors }) => {
+    if (modalHeaderCollision.length === reviewLimit || !element.matches(dialogSelector) ||
+        incompleteSubtree.has(element) || !clippedVisibleBox(element) ||
+        ancestors.some(node => transformed(style(node))) ||
+        (element.localName !== "dialog" && element.getAttribute("aria-modal") !== "true")) return;
+    const labels = (element.getAttribute("aria-labelledby") || "").trim().split(/\s+/);
+    const heading = labels.length === 1 && labels[0] ? document.getElementById(labels[0]) :
+      element.querySelector(headingSelector);
+    if (!heading || heading.closest(dialogSelector) !== element || !reviewEntries.has(heading)) return;
+    const header = heading.closest("header, [data-dialog-header]");
+    const title = [];
+    const pending = [reviewEntries.get(heading)];
+    while (pending.length && title.length < 24) {
+      const entry = pending.pop();
+      for (const fragment of entry.fragments) {
+        const visible = visibleLayoutBox(fragment, entry.ancestors, viewportBox);
+        if (overlaps(visible)) title.push(visible);
+      }
+      const children = reviewChildren.get(entry.element) || [];
+      if (children.length + pending.length > 24) return;
+      pending.push(...children);
+    }
+    if (!title.length || pending.length || title[0].top - rect.top > Math.min(96, rect.height / 2)) return;
+    for (const close of element.querySelectorAll(buttonSelector)) {
+      if (modalHeaderCollision.length === reviewLimit) break;
+      if (close.closest(dialogSelector) !== element || !reviewEntries.has(close)) continue;
+      const name = (close.getAttribute("aria-label") || close.getAttribute("title") || close.textContent || "").trim();
+      if (!/^(close|dismiss)( (this )?(dialog|modal|window))?$/i.test(name) &&
+          !["close", "request-close"].includes(close.getAttribute("command"))) continue;
+      const entry = reviewEntries.get(close);
+      const button = visibleLayoutBox(entry.rect, entry.ancestors.slice(1), viewportBox);
+      if (!overlaps(button) || (!header?.contains(close) && button.top - rect.top > Math.min(96, rect.height / 2))) continue;
+      const overlap = title.map(fragment => intersect(fragment, button)).find(overlaps);
+      if (!overlap) continue;
+      modalHeaderCollision.push({
+        selector: path(element), titleSelector: path(heading), closeSelector: path(close),
+        overlapWidth: round(overlap.right - overlap.left), overlapHeight: round(overlap.bottom - overlap.top)
+      });
+    }
+  };
+
+  const mediaCardSelector = "article, [role~=article], [class~=card], [data-card]";
+  const mediaSelector = "img, video, picture, [role~=img]";
+  const inspectCornerAction = ({ element, css, rect, ancestors }) => {
+    if (cornerSamples.length === reviewLimit || css.position !== "absolute" ||
+        !element.matches(buttonSelector + ", a[href], [role~=link]") ||
+        ancestors.some(node => transformed(style(node)))) return;
+    const card = element.closest(mediaCardSelector);
+    const anchor = element.offsetParent;
+    if (!card || !anchor || !card.contains(anchor) || incompleteSubtree.has(card) ||
+        !reviewEntries.has(anchor) || !clippedVisibleBox(element)) return;
+    const media = (reviewChildren.get(anchor) || []).filter(entry =>
+      entry.element.matches(mediaSelector) && entry.rect.width >= 64 && entry.rect.height >= 64);
+    if (media.length !== 1 || media[0].element.contains(element)) return;
+    const image = media[0].rect;
+    const hit = intersect(rect, image);
+    if ((hit.right - hit.left) * (hit.bottom - hit.top) < rect.width * rect.height * 0.65 ||
+        !overlaps(hit)) return;
+    const insets = {
+      left: round(rect.left - image.left), right: round(image.right - rect.right),
+      top: round(rect.top - image.top), bottom: round(image.bottom - rect.bottom)
+    };
+    cornerSamples.push({
+      selector: path(element), cardSelector: path(card), anchorSelector: path(anchor),
+      mediaSelector: path(media[0].element), mediaWidth: round(image.width),
+      insets, kind: element.localName, role: element.matches(buttonSelector) ? "button" : "link"
+    });
+  };
+
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
     inspectComponentOverflow(entry);
+    inspectAvatar(entry);
+    inspectModalHeader(entry);
+    if (compareCorners) inspectCornerAction(entry);
     inspectFloatingLabel(entry);
     inspectRowAction(entry);
     inspectExpandedMenu(entry);
@@ -2087,6 +2220,11 @@
     if (paint) separation.set(element, paint);
   }
   componentOverflow.push(...localComponents.values());
+  for (const [key, node] of clippedComponentNodes) {
+    const overflow = localComponents.get(key);
+    const constraint = pixelConstraint(node, overflow.axis);
+    if (constraint) fixedSizeContentOverflow.push({ ...overflow, constraint });
+  }
   const reportRepeated = (signals, parent, members) => {
     if (members.length < 3 || signals.length === reviewLimit) return;
     signals.push({ selector: path(parent), count: members.length, sampleSelectors: members.slice(0, 3).map(path) });
@@ -2142,8 +2280,10 @@
       componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
       truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,
       floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction,
-      iconToLineHeightMismatch, mobileMenuAlignment, calendarHeaderVisibility
+      iconToLineHeightMismatch, mobileMenuAlignment, calendarHeaderVisibility,
+      avatarTextProportion, modalHeaderCollision, fixedSizeContentOverflow, cornerActionDrift
     },
+    ...(compareCorners && { cornerSamples }),
     ...primary,
     ...neighborSample
   };

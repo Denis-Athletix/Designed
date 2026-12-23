@@ -6,6 +6,7 @@ const { createRequire } = require('node:module')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { exploreStates } = require('./explore-web-states.cjs')
+const { measureCarouselContrast } = require('./carousel-contrast.cjs')
 
 const DEFAULT_SIZES = '320x640,768x1024,1280x800'
 const FIXTURE_ORIGIN = 'http://designed.invalid'
@@ -266,6 +267,11 @@ async function measure(browser, source, options, viewport, scheme, expression, e
       }), MEASUREMENT_TIMEOUT))
     const result = await attempt('The probe failed. The scope selector must be valid and match an element.', () =>
       withDeadline(page.evaluate(expression), MEASUREMENT_TIMEOUT))
+    if (result.reviewSignals) {
+      result.reviewSignals.carouselControlContrast = await withDeadline(
+        measureCarouselContrast(page, options.probeOptions), MEASUREMENT_TIMEOUT)
+        .catch(() => [{ status: 'unverified', reason: 'contrast-measurement-unavailable' }])
+    }
     if (explorationExpression) {
       result.stateExploration = await attempt('Native fixture state exploration failed or timed out.', async () => {
         const evidence = await withDeadline(page.evaluate(explorationExpression), MEASUREMENT_TIMEOUT)
@@ -349,6 +355,45 @@ function compareButtonNeighbors(initial, comparison) {
   }
 }
 
+function compareCornerActions(runs, schemes) {
+  const limit = 25
+  const key = sample => [sample.cardSelector, sample.anchorSelector, sample.mediaSelector, sample.selector,
+    sample.kind, sample.role].join('|')
+  for (const scheme of schemes) {
+    const byWidth = runs.filter(run => run.scheme === scheme).sort((before, after) =>
+      before.viewport.width - after.viewport.width)
+    for (let index = 1; index < byWidth.length; index += 1) {
+      const before = byWidth[index - 1]
+      const after = byWidth[index]
+      if (before.viewport.width === after.viewport.width) continue
+      const previous = new Map((before.cornerSamples || []).map(sample => [key(sample), sample]))
+      for (const next of after.cornerSamples || []) {
+        const findings = after.reviewSignals.cornerActionDrift
+        if (findings.length >= limit) break
+        const first = previous.get(key(next))
+        if (!first || Math.abs(first.mediaWidth - next.mediaWidth) < 8) continue
+        const score = ({ insets }) =>
+          Math.min(Math.abs(insets.left), Math.abs(insets.right)) + Math.min(Math.abs(insets.top), Math.abs(insets.bottom))
+        const anchor = score(first) <= score(next) ? first : next
+        const x = Math.abs(anchor.insets.left) < Math.abs(anchor.insets.right) ? 'left' : 'right'
+        const y = Math.abs(anchor.insets.top) < Math.abs(anchor.insets.bottom) ? 'top' : 'bottom'
+        if (Math.abs(anchor.insets[x]) > 28 || Math.abs(anchor.insets[y]) > 28) continue
+        const dx = Math.round((next.insets[x] - first.insets[x]) * 100) / 100
+        const dy = Math.round((next.insets[y] - first.insets[y]) * 100) / 100
+        if (Math.max(Math.abs(dx), Math.abs(dy)) <= 6) continue
+        findings.push({
+          selector: next.selector, cardSelector: next.cardSelector, mediaSelector: next.mediaSelector,
+          corner: y + '-' + x, beforeWidth: before.viewport.width, afterWidth: after.viewport.width,
+          before: { horizontal: first.insets[x], vertical: first.insets[y] },
+          after: { horizontal: next.insets[x], vertical: next.insets[y] },
+          delta: { horizontal: dx, vertical: dy },
+        })
+      }
+    }
+  }
+  for (const run of runs) delete run.cornerSamples
+}
+
 async function main() {
   const options = parse(process.argv.slice(2))
   if (options.help) {
@@ -360,7 +405,10 @@ async function main() {
   const probe = await attempt('Could not read the sibling probe.js.', () =>
     fs.readFile(path.join(__dirname, 'probe.js'), 'utf8'))
   const expression = probeOptions => `(${probe.trim()})(${JSON.stringify(probeOptions)})`
-  const initialExpression = expression({ ...options.probeOptions, compareNeighbors: Boolean(comparison) })
+  const initialExpression = expression({
+    ...options.probeOptions, compareNeighbors: Boolean(comparison),
+    compareCorners: new Set(options.sizes.map(({ width }) => width)).size > 1,
+  })
   const explorationExpression = options.explore &&
     `(${exploreStates})(${probe.trim()}, ${JSON.stringify(options.probeOptions)})`
   const comparisonExpression = comparison && expression({
@@ -391,6 +439,7 @@ async function main() {
   } finally {
     await browser.close()
   }
+  compareCornerActions(runs, options.schemes)
   process.stdout.write(`${JSON.stringify({ runs }, null, 2)}\n`)
 }
 

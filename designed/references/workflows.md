@@ -16,7 +16,8 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 - **When** — A secondary task opens over a page.
 - **Avoid** — Blocking information needed to decide, stacking dialogs, hiding the exit over an image or discarding a draft on an accidental outside click.
 - **Do** — Keep relevant context visible in a nonmodal panel for reference work. For a blocking choice, name the action and object, move focus inside, contain it and restore it on exit. Give a visible close or cancel control. Route Escape, swipe and any backdrop dismissal through the same unsaved-change check. Prefer steps within one layer.
-- **Verify** — Try each supported exit with clean and dirty content. Tab in both directions. Check that the keyboard leaves actions reachable on a narrow display and that canceling discard retains input.
+  - **Compact presentation** — When a desktop dialog is cramped on mobile, consider the platform’s sheet or full-screen presentation. Let the header wrap. Reserve space for a visible close control, with a separate header row if it would overlap a long title. Keep primary actions reachable as content grows. Apply TOUCH-01 to frequent actions.
+- **Verify** — Open the dialog on the smallest supported screen with the longest supported title and enlarged text. Test the short-height and keyboard states. Confirm that the title and close target stay distinct and the primary action remains reachable. Try each supported exit with clean and dirty content. Tab in both directions. Check that the keyboard leaves actions reachable on a narrow display and that canceling discard retains input.
 
 ### FEEDBACK-01 — Match the message to its duration
 
@@ -70,6 +71,7 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 - **When** — Users scan a conversation list, inbox, activity feed, or similar queue to decide which item to open.
 - **Avoid** — Rows that look interchangeable, show stale previews, or use the same highlight for unread, selected, and focused states.
 - **Do** — Lead with the person, subject, or event that identifies the item. Provide a short preview of the latest relevant content or event when it helps users decide. Keep timestamps in a predictable place, with enough date context for older items. Give unread or unseen state a cue beyond color and keep it distinct from selection and focus. Use SCREEN-01 for row anchors and BADGE-01 when a count or badge is useful.
+  - **Conversation rows** — Make the row read as a thread. Pair the participant or conversation title with the latest relevant message, a timestamp, and any state that affects triage, such as an unread or unsent message. Keep these details consistent with the underlying conversation. Use SCREEN-05 for visual anchors and AVATAR-01 for identity.
 - **Verify** — Find a recent unread item and an older item among similar senders or subjects. Check long previews, missing images, and timestamps across date boundaries. Open one item and return. Check that the preview, order, unread state, and focus reflect what actually happened.
 
 ### CHAT-01 — Reading position and delivery

@@ -85,6 +85,14 @@ Read `reviewSignals.scrollRegions` for internal regions with vertical overflow t
 
 Read `truncated` and check the scope before drawing conclusions. Each signal reports up to 25 candidates where applicable. The fixed navigation estimate assumes stable geometry and layer order. Verify virtualized lists, scrolling transitions, and keyboard focus in the running interface.
 
+### Responsive cards, dialogs, and carousel controls
+
+- **AVATAR-01** — Read `reviewSignals.avatarTextProportion` for avatar sizes that differ substantially from the height of a nearby one- or two-line text block in a recognized avatar row. Check the actual image, name, and metadata together. Confirm the intended role and compare equivalent rows with enlarged text.
+- **DIALOG-01** — Read `reviewSignals.modalHeaderCollision` when a recognized open dialog title intersects the hit area of its close control. Check the actual title and exit at narrow sizes, in longer locales, and with enlarged text. A deliberately separate header row can preserve space for both.
+- **SYSTEM-03 and SCREEN-02** — Read `reviewSignals.fixedSizeContentOverflow` when clipping coincides with an explicit dimension or maximum on the affected axis. Confirm which constraint causes the clipping and whether growth or reflow restores access. Consolidate this finding with general component overflow evidence.
+- **SYSTEM-03** — Read `reviewSignals.cornerActionDrift` when a run finds a media-card action at different offsets from its image frame between adjacent sampled viewport widths in the same scheme. Compare the action’s insets and reachability at each size. Check whether a layout change intentionally relocates the action. Single-width samples cannot establish drift.
+- **GALLERY-01 and SCREEN-04** — Read `reviewSignals.carouselControlContrast` for a suspected contrast failure in a visible control of a carousel explicitly marked with `aria-roledescription="carousel"`. The browser runner samples clipped rendered pixels with and without the recognized text or glyph. It tests controls in the current rendered state without advancing the carousel or exporting images. The output contains ratio estimates, applicable thresholds, and structural selectors. Ambiguous samples can be unverified. Confirm the control and its focus and selection states over representative media crops, slides, and themes.
+
 ### Visual roles and compact navigation
 
 - **SCREEN-10** — Read `reviewSignals.iconToLineHeightMismatch` for large differences between the rendered icon height and the adjacent single-line label’s line height in supported controls. Compare the visible glyph, its slot, the text scale, and the role in the render. This measurement separates size from vertical alignment, which `reviewSignals.iconTextAlignment` reports.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Extend existing rules for visual anchors, avatar proportions, responsive sizing, media actions, destructive colors, small-screen dialogs, one-handed reach, conversation rows, action copy, motion hierarchy, loading continuity, carousel controls, and component documentation and parity.
+- Refine Anti-Slop checks for decorative icons, unusable tab bar treatments, intrusive empty-state artwork, and motion without a task role.
+- Add web signals for avatar proportion, dialog title and close-control collision, corner action drift, carousel control contrast on rendered media, and clipping under fixed size constraints.
+
 - Expand guidance for icon scale, color roles and dark themes, information placement, container removal, decisions and value swaps in forms, mobile menus, visible multi-selection, scrolling calendars, missing pages, and design system inventories and handoff.
 - Strengthen Anti-Slop checks for excess containers, competing accents, decorative icons, and competing actions. Add five web signals for icon proportion, similar colors, accent repetition, mobile menu alignment, and weekday header availability.
 
