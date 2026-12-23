@@ -65,6 +65,13 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 
 ## Messaging and live status
 
+### INBOX-01 — Rows that support triage
+
+- **When** — Users scan a conversation list, inbox, activity feed, or similar queue to decide which item to open.
+- **Avoid** — Rows that look interchangeable, show stale previews, or use the same highlight for unread, selected, and focused states.
+- **Do** — Lead with the person, subject, or event that identifies the item. Provide a short preview of the latest relevant content or event when it helps users decide. Keep timestamps in a predictable place, with enough date context for older items. Give unread or unseen state a cue beyond color and keep it distinct from selection and focus. Use SCREEN-01 for row anchors and BADGE-01 when a count or badge is useful.
+- **Verify** — Find a recent unread item and an older item among similar senders or subjects. Check long previews, missing images, and timestamps across date boundaries. Open one item and return. Check that the preview, order, unread state, and focus reflect what actually happened.
+
 ### CHAT-01 — Reading position and delivery
 
 - **When** — Messages arrive while a person reads a thread or sends a reply.

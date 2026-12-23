@@ -36,7 +36,7 @@
 
 - **When** — A command palette combines actions, pages, or recent items.
 - **Avoid** — Mixing indistinguishable commands and destinations, running a different item after results reorder, or requiring a shortcut just to open the palette.
-- **Do** — Provide a visible entry and focus the query on open. Group by intent where helpful and identify the matching text or context. Keep the active row visible and predictable during updates. Show the selected action and its shortcut when supported. Use arrow keys to move, Enter to run, and Escape to dismiss. Acknowledge slow execution or failure and preserve the query on recoverable errors.
+- **Do** — Provide a visible entry and focus the query on open. Group by intent where helpful and identify the matching text or context. Keep the active row visible and predictable during updates. Use SHORTCUT-01 to show supported shortcuts. Use arrow keys to move, Enter to run, and Escape to dismiss. Acknowledge slow execution or failure and preserve the query on recoverable errors.
 - **Verify** — Open by pointer and keyboard, type quickly across a delayed result update, and run the highlighted command. Check recovery from a failed action and focus restoration on close.
 
 ### MENU-01 — Context actions and submenu navigation
@@ -52,6 +52,13 @@
 - **Avoid** — Hiding required instructions or errors in hover-only text, flashing tips during pointer travel, or putting actions inside a tooltip.
 - **Do** — Provide required information directly. Show the hint on focus and after a short delay on hover. Position it beside its trigger, flip or shift it at an edge, and allow the pointer to move onto it without losing it. Keep it available while focus or hover remains and support Escape. Use a separate help control when touch users need the same detail. Use a popover for interactive help.
 - **Verify** — Open by keyboard and hover, move onto the tooltip, and dismiss with Escape. Check narrow edges and enlarged text. Confirm that all required information remains available on touch.
+
+### SHORTCUT-01 — Discoverable and working shortcuts
+
+- **When** — An action has a supported keyboard shortcut that repeat users can benefit from learning.
+- **Avoid** — Advertising an unbound shortcut, showing keys for the wrong platform, or requiring users to remember a shortcut to perform the action.
+- **Do** — Show the working shortcut next to its action in a menu, command palette, or tooltip available on focus. Use the current platform's key names and show the active binding if users can change it. Keep the labeled action available without the shortcut. Respect the editing context and avoid overriding system or assistive technology commands.
+- **Verify** — Find the hint and run the shortcut in its intended context. Check that it activates the same action as the visible control. Test while typing in an applicable field and after changing the binding if supported. Confirm the hint remains accurate and the normal action works on touch.
 
 ## Editing and persistence
 

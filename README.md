@@ -76,7 +76,7 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed consistency` | Comparable controls and patterns across screens |
 | `designed verify` | Read-only rechecks by original finding number |
 
-The [skill](designed/SKILL.md) draws on 134 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+The [skill](designed/SKILL.md) draws on 141 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, component variants, and adaptation to container width. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
 
 ## Optional measurements
 
@@ -95,7 +95,9 @@ From the repository root, try the web tool after installing its dependencies.
 node designed/scripts/measure-web.cjs --sizes 390x844,1280x800 examples/before.html
 ```
 
-The runner writes JSON and uses a fresh browser context. Confirm automated signals against the rendered interface. See the [measurement guide](designed/references/measurements.md) for setup, limitations and privacy considerations.
+The runner writes JSON and uses a fresh browser context. It flags local clipping, sidebar space for a complete record and its actions, and content overlap with fixed bottom navigation. It also flags unusual button sizes among peers, icon and text misalignment, and repeated sample values or images.
+
+Use `--explore-states` with a trusted local HTML fixture to compare geometry across native disclosure and form field states offline. Confirm automated signals against the rendered interface. See the [measurement guide](designed/references/measurements.md) for setup, limitations and privacy considerations.
 
 ## Development
 

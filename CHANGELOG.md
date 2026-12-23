@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a Design Systems rulebook for semantic tokens, independently adjustable themes, component variant coverage, and layout within different containers.
+- Extend checks for sidebar and mobile navigation, inbox triage, keyboard shortcuts, sample content, and accessible account entry and password recovery.
+- Refine typography, button sizing, action labels, dark-theme accents, carousel navigation, date selection, chart comparisons, and transitions between related views.
+- Measure local clipping, sidebar record and action fit, peer button sizes, icon and text alignment, repeated sample values and images, fixed bottom navigation overlap, and native HTML state geometry offline.
 - Expand Anti-Slop checks for accent edges and redundant selection cues. Require a rendered Anti-Slop recheck after interface edits.
 - Strengthen checks for where links land, what users can see before making a choice, and whether numeric promises agree across screens.
 - Expand split-layout checks for foldable screens and add optional motion patterns with interruption and accessibility checks.

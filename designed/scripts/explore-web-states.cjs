@@ -3,6 +3,8 @@
 function exploreStates(probe, { selector, limit = 500 }) {
   const elementLimit = Math.min(limit, 500)
   const traceLimit = 12
+  const geometryTolerance = 0.5
+  const geometryChangeLimit = 20
   const root = document.documentElement
   const scopes = selector === undefined ? [document.body || root] : document.querySelectorAll(selector)
   const traces = []
@@ -13,11 +15,12 @@ function exploreStates(probe, { selector, limit = 500 }) {
     'Native properties and programmatic focus only. Synthetic values do not exercise input events or user-edit-only constraints.',
     'No submissions, custom interaction workflows, or product outcome verification.',
     'Expanded scroll regions are sampled once within the disclosure subtree.',
+    'Geometry comparisons are synchronous viewport samples. They can include expected reflow or scrolling and do not measure animation.',
   ]
-  const seen = new WeakSet()
+  const elements = []
+  const previousGeometry = new WeakMap()
   const paths = new WeakMap([[root, ':root']])
   const activeDisclosures = []
-  let inspected = 0
   let truncated = false
 
   const skip = reason => { skipped[reason] = (skipped[reason] || 0) + 1 }
@@ -37,26 +40,77 @@ function exploreStates(probe, { selector, limit = 500 }) {
     }
     return result
   }
+  const round = value => Math.round(value * 100) / 100
   const rect = element => {
     const { x, y, width, height } = element.getBoundingClientRect()
-    const round = value => Math.round(value * 100) / 100
     return { x: round(x), y: round(y), width: round(width), height: round(height) }
   }
   const summary = element => element.querySelector(':scope > summary')
-  const visible = element => {
+  const visibleRect = element => {
     if (element.checkVisibility && !element.checkVisibility({
       checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true,
-    })) return false
+    })) return null
     const geometry = rect(element)
-    if (!geometry.width || !geometry.height || getComputedStyle(element).visibility !== 'visible') return false
+    if (!geometry.width || !geometry.height || getComputedStyle(element).visibility !== 'visible') return null
     for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
       const css = getComputedStyle(ancestor)
-      if (css.contentVisibility === 'hidden' || Number(css.opacity) === 0) return false
+      if (css.contentVisibility === 'hidden' || Number(css.opacity) === 0) return null
       if (ancestor instanceof HTMLDetailsElement && !ancestor.open && !summary(ancestor)?.contains(element)) {
-        return false
+        return null
       }
     }
-    return true
+    return geometry
+  }
+
+  const compareGeometry = (before, after) => {
+    const changes = []
+    let comparedCount = 0
+    let changedCount = 0
+    for (const [element, currentRect] of after.rects) {
+      const previousRect = before.rects.get(element)
+      if (!previousRect) continue
+      comparedCount++
+      const delta = {
+        x: round(currentRect.x - previousRect.x),
+        y: round(currentRect.y - previousRect.y),
+        width: round(currentRect.width - previousRect.width),
+        height: round(currentRect.height - previousRect.height),
+      }
+      const moved = Math.hypot(delta.x, delta.y) > geometryTolerance
+      const resized = Math.max(Math.abs(delta.width), Math.abs(delta.height)) > geometryTolerance
+      if (!moved && !resized) continue
+      changedCount++
+      if (changes.length < geometryChangeLimit) {
+        changes.push({
+          selector: structuralSelector(element), before: previousRect, after: currentRect,
+          delta, moved, resized,
+        })
+      }
+    }
+    return {
+      fromState: before.state,
+      comparedCount,
+      newlyMeasurableCount: after.rects.size - comparedCount,
+      noLongerMeasurableCount: before.rects.size - comparedCount,
+      changedCount,
+      scrollDelta: { x: round(after.scrollX - before.scrollX), y: round(after.scrollY - before.scrollY) },
+      changes,
+    }
+  }
+
+  const addStep = (element, trace, step) => {
+    // Key snapshots by node identity. The trigger comes first in capped reports.
+    const rects = new Map()
+    for (const candidate of new Set([element, ...elements])) {
+      const geometry = visibleRect(candidate)
+      if (geometry) rects.set(candidate, geometry)
+    }
+    const snapshot = { state: step.state, rects, scrollX: window.scrollX, scrollY: window.scrollY }
+    const before = previousGeometry.get(trace)
+    if (before) step.geometryComparison = compareGeometry(before, snapshot)
+    trace.steps.push(step)
+    if (step.state === 'restored') previousGeometry.delete(trace)
+    else previousGeometry.set(trace, snapshot)
   }
 
   const addTrace = (element, kind) => {
@@ -72,15 +126,15 @@ function exploreStates(probe, { selector, limit = 500 }) {
   const disclosureStep = (element, state) => ({ state, open: element.open, rect: rect(element) })
   const expand = (element, trace) => {
     const initialOpen = element.open
-    trace.steps.push(disclosureStep(element, 'initial'))
+    addStep(element, trace, disclosureStep(element, 'initial'))
     activeDisclosures.push({ element, trace, initialOpen })
     if (initialOpen) {
       element.open = false
-      trace.steps.push(disclosureStep(element, 'collapsed'))
+      addStep(element, trace, disclosureStep(element, 'collapsed'))
     }
     element.open = true
     const { reviewSignals, truncated: probeTruncated } = probe({ selector: trace.selector, limit: elementLimit })
-    trace.steps.push({
+    addStep(element, trace, {
       ...disclosureStep(element, 'expanded'),
       scrollRegions: reviewSignals.scrollRegions,
       probeTruncated,
@@ -89,8 +143,8 @@ function exploreStates(probe, { selector, limit = 500 }) {
   const restoreDisclosure = () => {
     const { element, trace, initialOpen } = activeDisclosures.pop()
     element.open = initialOpen
-    if (!initialOpen) trace.steps.push(disclosureStep(element, 'collapsed'))
-    trace.steps.push({ ...disclosureStep(element, 'restored'), restored: element.open === initialOpen })
+    if (!initialOpen) addStep(element, trace, disclosureStep(element, 'collapsed'))
+    addStep(element, trace, { ...disclosureStep(element, 'restored'), restored: element.open === initialOpen })
   }
 
   const fieldStep = (element, state) => {
@@ -105,29 +159,29 @@ function exploreStates(probe, { selector, limit = 500 }) {
   }
   const exerciseField = (element, trace) => {
     const previousFocus = document.activeElement
-    trace.steps.push(fieldStep(element, 'initial'))
+    addStep(element, trace, fieldStep(element, 'initial'))
     const sample = value => element.maxLength < 0 ? value : value.slice(0, element.maxLength)
     try {
       element.focus({ preventScroll: true })
-      trace.steps.push(fieldStep(element, 'focused'))
+      addStep(element, trace, fieldStep(element, 'focused'))
       if (document.activeElement !== element) {
         skip('focus-unavailable')
         return
       }
       const email = trace.kind === 'email'
       element.value = sample('x')
-      trace.steps.push(fieldStep(element, email ? 'invalid' : 'partial'))
+      addStep(element, trace, fieldStep(element, email ? 'invalid' : 'partial'))
       element.value = sample(email ? 'x@y.test' : 'example')
-      trace.steps.push(fieldStep(element, 'corrected'))
+      addStep(element, trace, fieldStep(element, 'corrected'))
       element.value = ''
-      trace.steps.push(fieldStep(element, 'cleared'))
+      addStep(element, trace, fieldStep(element, 'cleared'))
     } finally {
       element.value = ''
       if (document.activeElement === element && previousFocus !== element) {
         element.blur()
         previousFocus?.focus?.({ preventScroll: true })
       }
-      trace.steps.push({
+      addStep(element, trace, {
         ...fieldStep(element, 'restored'),
         restored: element.value === '' && document.activeElement === previousFocus,
       })
@@ -147,7 +201,7 @@ function exploreStates(probe, { selector, limit = 500 }) {
     if (kind === 'unsupported-input') return kind
     const disclosure = kind === 'details'
     const focusTarget = (disclosure && summary(element)) || element
-    if (!visible(focusTarget)) return 'not-visible'
+    if (!visibleRect(focusTarget)) return 'not-visible'
     if (element.matches(':disabled') || focusTarget.closest('[inert], [aria-disabled="true"]')) return 'disabled'
     if (disclosure) return element.getAttribute('name') ? 'named-details' : null
     if (element.readOnly) return 'read-only'
@@ -155,40 +209,47 @@ function exploreStates(probe, { selector, limit = 500 }) {
     return null
   }
 
+  const seen = new WeakSet()
+  scan: for (const scope of scopes) {
+    if (seen.has(scope)) continue
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT)
+    for (let element = scope; element; element = walker.nextNode()) {
+      if (seen.has(element)) continue
+      if (elements.length === elementLimit) {
+        truncated = true
+        break scan
+      }
+      seen.add(element)
+      elements.push(element)
+    }
+  }
+
   try {
-    scan: for (const scope of scopes) {
-      if (seen.has(scope)) continue
-      const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT)
-      for (let element = scope; element; element = walker.nextNode()) {
-        if (seen.has(element)) continue
-        if (inspected === elementLimit) {
-          truncated = true
-          break scan
-        }
-        seen.add(element)
-        inspected++
-        while (activeDisclosures.length && !activeDisclosures.at(-1).element.contains(element)) {
-          restoreDisclosure()
-        }
-        const kind = kindOf(element)
-        if (!kind) continue
-        const reason = unavailable(element, kind)
-        if (reason) {
-          skip(reason)
-        } else if (traces.length === traceLimit) {
-          skip('trace-limit')
-          truncated = true
-        } else {
-          const trace = addTrace(element, kind)
-          if (kind === 'details') expand(element, trace)
-          else exerciseField(element, trace)
-        }
+    for (const element of elements) {
+      while (activeDisclosures.length && !activeDisclosures.at(-1).element.contains(element)) {
+        restoreDisclosure()
+      }
+      const kind = kindOf(element)
+      if (!kind) continue
+      const reason = unavailable(element, kind)
+      if (reason) {
+        skip(reason)
+      } else if (traces.length === traceLimit) {
+        skip('trace-limit')
+        truncated = true
+      } else {
+        const trace = addTrace(element, kind)
+        if (kind === 'details') expand(element, trace)
+        else exerciseField(element, trace)
       }
     }
   } finally {
     while (activeDisclosures.length) restoreDisclosure()
   }
-  return { traces, skipped, truncated, limitations, inspected, elementLimit, traceLimit }
+  return {
+    traces, skipped, truncated, limitations, inspected: elements.length, elementLimit, traceLimit,
+    geometryTolerance, geometryChangeLimit,
+  }
 }
 
 module.exports = { exploreStates }

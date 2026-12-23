@@ -44,6 +44,10 @@ Read `stateExploration` in each run. Disclosure traces sample geometry through e
 
 Field traces sample focus, geometry, and native validity in eligible empty text and email inputs and textareas. The `invalid` and `corrected` steps label attempted synthetic samples. Read `validity.valid` and `empty` for the actual result, which can vary with constraints such as `pattern` or `maxlength`. Check the `restored` flag on the final step of each trace.
 
+Each step after `initial` includes `geometryComparison` against `fromState`. It compares the viewport-relative rectangles of the same measurable DOM elements within the inspected scope, including nearby elements. The `changes` entries give before and after rectangles and signed position and size deltas in CSS pixels. A top-left displacement or a dimension change greater than `geometryTolerance` (0.5 CSS pixels) counts as a change. Compare `changedCount` with the length of `changes` to check the per-step report cap. Separate counts show when elements gained or lost measurable rectangles.
+
+Use `scrollDelta` and inspect the rendered states when interpreting changes. Disclosure expansion can legitimately resize its container and move the content below it. A change is a geometry observation. Verify whether it disrupts a task under SCREEN-11 or BUTTON-01. These synchronous samples do not measure animation, visibility within clipping boundaries, or pointer reachability.
+
 Use `inspected`, `skipped`, `truncated`, and `limitations` to qualify coverage. The runner inspects up to 500 elements or the smaller `--limit`, with up to 12 traces per run.
 
 These samples support rendered UI checks within the fixture. Verify app validation, field input handling, submissions, recovery, and other UX transitions through the authorized running interface or an authorized app test environment.
@@ -57,6 +61,17 @@ Read `reviewSignals.scrollRegions` for internal regions with vertical overflow t
 - **UX-12** — Compare the collapsed and expanded states at the same size. Recheck record fit, new overflow, and nested scrolling after layout settles. Observe the expansion itself to verify focus and access to controls.
 - **UX-13** — Compare how much space records occupy and how much remains after headers and secondary controls. Recheck representative content at supported widths, constrained heights, and increased text sizes.
 - **UX-14** — Use the geometry of the open detail to assess its reading and action space. Walk through entry and return to verify that decision context, reading position, and focus carry through as appropriate.
+
+### Component geometry and content
+
+- **SCREEN-02 and UX-06** — Read `reviewSignals.componentOverflow` for text or controls that extend more than 2 CSS pixels past a local component boundary. Each candidate groups evidence by component and axis. `largestExcess` gives the greatest extension in CSS pixels. `clipped` identifies CSS clipping on the boundary. The probe skips deliberate scroll containers and text with ellipsis or line clamping. Verify the visible consequence and access to affected actions. Use this signal together with the element-level flags and `pageOverflowX` to trace the cause once.
+- **UX-11 and UX-13** — Read `sidebarRecordFit` on detected sidebar collections in `reviewSignals.scrollRegions`. `usableHeight` accounts for clipping ancestors and supported full-width sticky bars inside the region. The record span includes descendant controls that move with the record. Compare `typicalRecordAndActionsHeight` with `usableHeight`, and use `noCompleteRecordAndActionsFit` to check whether even the shortest detected record fails. Verify a representative record and its actions at a normal scroll position.
+- **SCREEN-13** — Read `reviewSignals.buttonSizeOutliers` for a button whose width or height differs from a consistent majority of comparable, enabled sibling buttons sharing a row. The minimum difference is the greater of 4 CSS pixels or 12% of the reference dimension. With variable label widths, the width check also compares the space outside the label and icon. Use the peer selectors to verify button roles, sizing variants, and label fit.
+- **SCREEN-10** — Read `reviewSignals.iconTextAlignment` for a control with one supported icon beside a single line of text. The signed center offset is the icon's vertical center minus the text range's vertical center in CSS pixels. The minimum offset is the greater of 3 CSS pixels or 20% of the computed font size. Compare the glyph and label in the render to verify their perceived alignment.
+- **SCREEN-07 and SLOP-14** — Read `reviewSignals.repeatedContent` for matching record text or a matching loaded image source in at least three sibling records. Image candidates use corresponding image order and a minimum rendered size of 32 CSS pixels on each axis. Output contains only the match kind, counts, and structural selectors. Verify which content repeats and whether it represents demo content, legitimate repeated data, or shared imagery.
+- **UX-09 and SCREEN-12** — Read `reviewSignals.fixedBottomNavigation` for foreground overlap from fixed navigation that sits at the viewport's lower edge. `covered` samples text and controls under the layer at the current scroll position. `endOfScroll` projects the last measured task content to its supported scroll limit. Use the model as a cue and visit the endpoint to confirm coverage or blocked interaction.
+
+Read `truncated` and check the scope before drawing conclusions. Each signal reports up to 25 candidates where applicable. The fixed navigation estimate assumes stable geometry and layer order. Verify virtualized lists, scrolling transitions, and keyboard focus in the running interface.
 
 ### Repeated separation
 

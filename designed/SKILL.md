@@ -30,6 +30,8 @@ Treat the phrases below as natural language requests. Follow the specified scope
 
 Use [Components](references/rules.md) for interface patterns such as forms, navigation, and tables. Use [Interactive controls](references/controls.md) for behavior such as filtering, editing, and gestures. Use [Workflows](references/workflows.md) for onboarding, sharing, and messaging. Use [Commerce](references/commerce.md) for discovery, product selection, carts, checkout, payments, and billing. Apply relevant rules to both task behavior and visual presentation. Judge a missing feature only when the evidence shows that the task requires it.
 
+Use [Design Systems](references/design-systems.md) to check shared token roles and themes, component variant coverage, and adaptive behavior in different containers. Apply it when these decisions affect the requested review.
+
 For motion within scope, start with [SCREEN-08](references/screen.md#screen-08--motion-and-continuity) and check reduced motion. Use HOVER-01, SWIPE-01, or DRAG-01 for gestures and hover, GALLERY-01 for carousels, FEEDBACK-01 for notifications, and UX-05 for confirmed success.
 
 ## Establish product context

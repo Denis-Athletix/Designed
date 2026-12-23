@@ -34,14 +34,15 @@ Use **When** to choose a rule. Identify the concrete problem under **Avoid**, pr
 - **Do** — Group the name and badge at the top, price and benefits in the middle, and the cancellation note and action at the bottom. Consider an inset surface, contrast, or a soft shadow to emphasize the middle. A wide left-to-right card can place its primary action at the lower right when that fits the reading order.
 - **Verify** — Check reading order, contrast, and wrapping at target widths and in supported themes. Confirm that the price and action stand out while secondary terms stay readable. Test the button's action.
 
-## Mobile sign-in
+## Sign-in
 
 ### SIGNIN-01 — Choice of sign-in method
 
-- **When** — A mobile sign-in screen offers multiple methods or a choice between sign-in and account creation.
+- **When** — An entry screen offers multiple sign-in methods or a choice between sign-in and account creation.
 - **Avoid** — Duplicating routes, showing provider icons without names, or burying a preferred method under the credential form.
 - **Do** — Give each method one clear entry point. Put connected providers first if the product prioritizes provider sign-in. Keep registration clear. Consider “Sign in with email” to reveal the form if it suits the flow. Preserve password recovery, required legal links, and existing authentication settings.
-- **Verify** — Check each available method, registration, recovery, and access to legal information in a test environment. If a button reveals the email form, test the reveal and resulting focus.
+  - **Shared entry** — Consider one entry screen when returning and new users start with the same email or provider choice. Carry the input to the right next step and show whether the user will sign in or create an account before commitment. Keep distinct paths where invitation, eligibility, provider constraints, or legal terms require them.
+- **Verify** — Check each available method, registration, recovery, and access to legal information in a test environment. Test new and returning users through any shared entry. Check the action, retained input, and behavior when users back out or choose another method. If a button reveals the email form, test the reveal and resulting focus.
 
 ### SIGNIN-02 — Mobile placement
 
@@ -97,8 +98,8 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 
 - **When** — Users ask what changed compared with an earlier period, cohort, or benchmark.
 - **Avoid** — A bare arrow or percentage, unequal coverage, or comparisons between cohorts with different observation ages.
-- **Do** — Show the current value and name a meaningful baseline. Align definitions, units, windows, and coverage. Present material comparisons together. Label differences as counts, percentages, or percentage points. Use color for better or worse only when the objective makes that meaning clear.
-- **Verify** — Recalculate the change from unrounded values within the stated scope. Check the sign and unit. Mark relative change unavailable when the baseline is missing or zero.
+- **Do** — Show the current and baseline values together with meaningful labels and date ranges for period comparisons. Align definitions, units, windows, and coverage. Label differences as counts, percentages, or percentage points. Use color for better or worse only when the objective makes that meaning clear. Use DASH-08 for comparison charts.
+- **Verify** — Recalculate the change from unrounded values within the stated scope. Check the sign and unit. Confirm that both values and their periods remain available without switching filters. Mark relative change unavailable when the baseline is missing or zero.
 
 ### DASH-03 — Trend over time
 
@@ -140,7 +141,8 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **When** — Users need visual comparison, precise lookup, or records to investigate and act on.
 - **Avoid** — Duplicate summaries, truncated quantity bars, incompatible comparison scales, or exact values available only on hover.
 - **Do** — Use lines for trends and aligned bars for category comparisons. Use tables for identifying records, comparing exact values across fields, and taking action. Give each view a distinct job. Label series, units, and intervals. Start quantity bars at zero and use consistent scales for direct comparisons. Make narrowed line-chart bounds clear. Identify series with labels, shapes, or line patterns in addition to color. Provide exact values through readable labels, accessible details, or a table.
-- **Verify** — Match plotted positions and exact values to source data. Spot-check zero, negative values, outliers, and tick spacing where relevant. Check that interpolation preserves observed peaks and dips. Inspect the rendered chart at its narrowest supported width. Keep labels clear of lines, markers, and other labels. Identify series without color and retrieve exact values with keyboard, touch, and a screen reader.
+  - **Period comparisons** — Show both periods on a shared scale when users need to compare their trends. Align equivalent points, such as day of week, only when the comparison justifies it. If a chart uses a point guide, show both values and their actual dates together at the selected point. Keep the guide within its data bounds and provide an equivalent way to inspect those values by keyboard and touch.
+- **Verify** — Match plotted positions and exact values to source data. Spot-check zero, negative values, outliers, and tick spacing where relevant. Check that interpolation preserves observed peaks and dips. Inspect the rendered chart at its narrowest supported width. Check that a comparison guide aligns with the selected observations and that both actual dates and values are available. Keep labels clear of lines, markers, and other labels. Identify series without color and retrieve exact values with keyboard, touch, and a screen reader.
 
 ## Multi-record editing
 
@@ -186,7 +188,17 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **When** — Mobile users frequently switch among a small set of primary destinations that are hard to find in a hidden menu.
 - **Avoid** — Hiding every destination behind one icon or adding so many tabs that the labels and touch targets crowd each other.
 - **Do** — Consider visible bottom tabs for the highest-priority destinations. Give each tab a short text label. Put less frequent destinations in a labeled menu if needed. Account for the safe area and leave space below scrollable content. Mark the current destination with a cue beyond color and expose the current state to assistive technology.
-- **Verify** — Find representative primary and secondary destinations at the narrowest supported width. Test route selection, selected states, and whether the bar covers content or actions.
+  - **Prominent central action** — A larger central control can suit a frequent action such as creating a record. Distinguish the action from destination tabs. Give it a clear name and preserve space and separate touch targets for nearby tabs. Keep the active destination clear when the action opens and closes.
+- **Verify** — Find representative primary and secondary destinations at the narrowest supported width. Test route selection, selected states, and whether the bar covers content or actions. If there is a central action, activate it and each adjacent tab. Dismiss or finish the action and check that the actual destination remains indicated.
+
+## Sidebar navigation
+
+### NAV-03 — Sidebar priority, search, and selection
+
+- **When** — Persistent side navigation holds common destinations, secondary items, and optional search or a compact mode.
+- **Avoid** — Hiding the current location when the sidebar collapses, giving every destination equal priority, or leaving essential items unreachable in a short window.
+- **Do** — Keep high-priority destinations easy to reach and group secondary items by purpose. Keep the current destination apparent in expanded and collapsed layouts. In compact mode, preserve recognizable icons and accessible names and make full labels available when needed. Provide a visible search entry where search belongs in the sidebar and support keyboard focus and lookup. Allocate height so scrolling keeps destinations reachable without pinned controls hiding them. Use SCREEN-04 for selection and SHORTCUT-01 for any search shortcut.
+- **Verify** — Select an item and collapse, expand, and shorten the window. Check that the active location stays clear and that all in-scope destinations remain reachable. Use keyboard search, select a result, dismiss it, and check the resulting navigation and focus.
 
 ## Loading and response
 
@@ -227,7 +239,9 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **When** — Color treatments compete with the main action, metric, or data encoding.
 - **Avoid** — Assigning saturated backgrounds or gradients without a distinct role. Watch for differently styled navigation bars, competing icon fills, and large saturated panels that draw attention from their own actions.
 - **Do** — Use shared theme tokens across the header, navigation, and content. Give equivalent icons consistent treatment and keep the selected destination distinct. Use neutral and quieter structural surfaces. When a panel competes with its action, consider moving the accent from the panel to that action. Treat 60–30–10 as a rough comparison of visual weight. Preserve semantic colors, data encodings, and cues beyond color.
-- **Verify** — Compare which areas draw attention at reduced size or with a slight blur. In each supported theme, check contrast, selected navigation, status cues, and visibility of the priority element.
+  - **Brand and meaning** — Assign brand emphasis and semantic roles independently. If the brand accent resembles a destructive or error color, preserve the meaning of the destructive action through a dedicated semantic role, a clear label, and context. Test routine and destructive actions together.
+  - **Dark appearance** — Tuned theme values can keep strongly saturated fills from dominating dark surfaces. Adjust saturation, lightness, or area as needed. Preserve contrast and the intended differences between accents, statuses, and series.
+- **Verify** — Compare which areas draw attention at reduced size or with a slight blur. In each supported theme, check contrast, selected navigation, status cues, and visibility of the priority element. Compare routine and destructive actions side by side and check saturated accents on their actual dark backgrounds.
 
 ### SURFACE-01 — Elevation and corner radius
 
@@ -252,6 +266,13 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **Avoid** — Relying on hover alone, shifting nearby content on press, or making a pending action look available for another submission.
 - **Do** — Use visible focus and distinguish hover on devices that support it. Show immediate press feedback, such as a fill change. If the product supports motion, consider a subtle scale change or a brief decelerating ripple. Distinguish disabled and loading states while preserving the action's name and identifying pending work. When a prerequisite is unmet, explain it in visible text next to the action. For fixable form errors, consider keeping submission available to reveal the errors and focus the first affected field. Keep the primary action in a predictable relative position across loading, validation, and content changes. Use fixed placement only when the layout benefits from it. During submission, communicate busy status and preserve focus and button size.
 - **Verify** — Test hover, keyboard focus and activation, touch, pending, and disabled states. Check reduced motion, label readability, placement across states, and behavior during repeated activation. Attempt submission with a missing prerequisite and check that the correction is reachable without hover.
+
+### BUTTON-02 — Contextual sizes and action-group balance
+
+- **When** — Buttons appear in contexts with different density or sit next to other actions.
+- **Avoid** — A size that crowds a table, undersizes the primary form action, or changes perceived priority simply because one label is longer.
+- **Do** — Use shared button sizes suited to the context. Start with compact controls in dense toolbars or rows, standard controls in ordinary forms, and larger controls when the task or touch use benefits. Preserve usable hit areas. In groups, align equivalent sizes and edges. Use content-width buttons where labels and priorities differ. Consider equal widths for peers with comparable weight when both labels fit. Stack in task order if a row becomes crowded.
+- **Verify** — Compare the same button roles in dense and spacious contexts. Check touch bounds independently of visible size. Test short and long labels, enlarged text, and the narrowest layout. Confirm that equivalent actions look related and that primary and secondary priorities remain clear.
 
 ## Tables and checkbox lists
 
@@ -308,7 +329,8 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **Avoid** — Using identical dots as the only way to choose among media whose content matters, or using a gallery indicator that disagrees with the visible item.
 - **Do** — Consider labeled thumbnails that preview each item. Mark the selected thumbnail and distinguish videos with a play cue and an accessible label. Keep the selected item and thumbnail synchronized after swipes or other navigation. A position indicator can suit a short sequence when users only need to know where they are. If indicators are interactive, provide usable touch targets.
   - **Carousel emphasis** — The active card can stay sharp while neighboring cards shrink or soften. Keep selectable previews and their labels legible. Keep navigation targets stable as cards change size. Use an explicit selection cue that also works with static cards.
-- **Verify** — Select media by thumbnail, keyboard, and touch. Swipe between items where supported. Check that the current item stays clear, thumbnails remain reachable on narrow screens, and video plays only through its intended control. Change selection rapidly in both directions. Check that emphasis, selection indicators, and keyboard focus still identify the intended items.
+  - **Carousel navigation** — Apply STRIP-01 when showing a sliver of the next item can reveal more content without obscuring the active item. Keep pagination legible over adjacent imagery. Provide reachable, labeled previous and next controls when users need an alternative to swiping.
+- **Verify** — Select media by thumbnail, keyboard, and touch. Swipe between items where supported. Check that the current item stays clear, thumbnails remain reachable on narrow screens, and video plays only through its intended control. Change selection rapidly in both directions. Check that emphasis, selection indicators, and keyboard focus still identify the intended items. Check pagination against both light and dark media and reach the last item without swiping.
 
 ## Form controls
 
@@ -337,7 +359,7 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 
 - **When** — Users select one or more options from a list.
 - **Avoid** — Hiding a short set of options users need to compare, or using a long radio list that makes relevant choices hard to find.
-- **Do** — For a short list, show the options as radio buttons for one choice or checkboxes for multiple choices. Keep comparison details, such as prices, next to their options. Consider a select or searchable picker for a longer list when it improves scanning or lookup. Label the group and make the current choice clear.
+- **Do** — For a short list, show the options as radio buttons for one choice or checkboxes for multiple choices, especially when users need to understand alternatives before choosing. Keep comparison details, such as prices, next to their options. A select can suit a compact form with familiar options when seeing all choices together adds little. Consider a searchable picker for a long list when it improves lookup. Label the group and make the current choice clear.
 - **Verify** — Compare options and change the selection by keyboard and touch. Check long labels, narrow layouts, and agreement between the visible choice and the submitted value. For menu behavior, apply PICKER-01.
 
 ### DATE-01 — Known dates and date exploration
@@ -345,7 +367,8 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 - **When** — Users enter a known date or choose dates by comparing weekdays, availability, or ranges.
 - **Avoid** — Making a calendar the only path to a known date, especially one far from the current month. Avoid a typed-only field when users need to compare available dates.
 - **Do** — Allow direct entry for a known date, such as a date of birth. Show the expected locale-specific format and support typing and paste. For exploratory selection, provide a calendar with accurate weekdays and clear availability. For ranges, distinguish the start, end, and intervening dates. Keep typed and selected values in sync if both paths are offered. Offer presets for common ranges. If dates often span adjacent months and space permits, show both months. Use a touch-friendly sheet when a popover would crowd dates and controls. Give a reason for unavailable dates where useful and point to the next valid option. Echo ambiguous dates in words and show the relevant time zone when the selection includes a time across zones.
-- **Verify** — Enter a date years in the past, correct an invalid date, and select a range crossing a month boundary where supported. Check keyboard access, date formatting, unavailable dates, and the submitted values. Check that a preset selects the intended dates and that display, submitted value, and time zone agree around day boundaries.
+  - **Date-specific details** — When a date affects price, appointment capacity, or availability, show the supported detail beside the date or in an accessible detail view before selection. Keep the date readable and make unavailable dates discernible beyond color. Label estimates and unknown data clearly.
+- **Verify** — Enter a date years in the past, correct an invalid date, and select a range crossing a month boundary where supported. Check keyboard access, date formatting, unavailable dates, and the submitted values. Find date-specific details by keyboard and touch where supported. Check that details agree with the booking terms after a date change. Check that a preset selects the intended dates and that display, submitted value, and time zone agree around day boundaries.
 
 ### NUMBER-01 — Approximate and exact values
 
@@ -363,10 +386,10 @@ Start every dashboard review with the opening view and scope checks in DASH-01. 
 
 ### VALIDATE-02 — Password requirements during entry
 
-- **When** — Users create or change a password subject to acceptance rules.
+- **When** — Users enter a password to sign in, create an account, or change a credential.
 - **Avoid** — Revealing requirements only after rejection, styling unmet requirements as errors during initial entry, or implying that a strength rating guarantees acceptance.
-- **Do** — Show the actual requirements beside the field before entry starts. As users type, mark which requirements are met using text or accessible status cues as well as color. Keep any optional strength estimate distinct from the required checks. Use actionable error messages for validation failures. Allow paste and password-manager autofill. Give the visibility toggle an accessible name that follows its show or hide state.
-- **Verify** — Check the empty field, partial entry, paste, and correction. Compare each displayed requirement with the accepted input rules. Check that updates are understandable without color and do not interrupt typing. Toggle visibility mid-entry and check that the value stays intact. Test a password-manager-generated value.
+- **Do** — Mask the password initially and provide a visible reveal control with an accessible name that follows its show or hide state. Allow paste and password-manager autofill. When users set a password, show the actual requirements before entry starts. As users type, mark met requirements with text or accessible status cues. If a strength estimate is useful, label it, explain the rating with actionable guidance, and keep it distinct from acceptance checks. Use actionable validation errors. When a user can reset a forgotten password, keep the recovery entry findable beside sign-in.
+- **Verify** — Check empty input, partial entry, paste, and correction. Compare displayed requirements with the accepted rules. Check that updates are understandable without color and do not interrupt typing. Toggle visibility in both directions with keyboard and touch and confirm the value stays intact. Test a password-manager-generated value and follow the available recovery path with a test account.
 
 ## Flight search
 

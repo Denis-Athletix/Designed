@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "designed"
-RULE_FILES = ("commerce", "controls", "rules", "screen", "ux", "workflows")
+RULE_FILES = ("commerce", "controls", "design-systems", "rules", "screen", "ux", "workflows")
 RULE_ID = r"[A-Z][A-Z0-9]*-\d{2}"
 REFERENCE = re.compile(r"\b[A-Z][A-Z0-9]*-\d+\b")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")

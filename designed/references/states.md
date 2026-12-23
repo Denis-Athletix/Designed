@@ -20,6 +20,8 @@ Determine applicability from the component's purpose and task conditions. A stat
 
 Use the available browser or app controls to reach safe states directly without waiting for a prompt. Start at a normal task entry. Inspect the default state, then exercise relevant actions such as focus, type, clear, expand, filter, close, and return. Use authorized test accounts, seeded data, fixtures, or existing test controls to reach failures and alternate roles when available. For measurements, use the procedure for the current surface in [Measurements](measurements.md).
 
+When sample records appear in the interface, use SCREEN-07 to check their realism. Use SYSTEM-02 when choosing combinations of reusable component variants and states.
+
 Check side effects before acting. Typing can autosave, expanding can initiate network requests, and retries can duplicate actions. Respect read-only instructions and existing access. Use authorized test controls for offline, error, or conflict conditions. Preserve existing drafts and records. Stop at the final action for a live payment, submission, message, publication, deletion, or other durable change unless authorized for that action. Keep inaccessible states **Unverified** with the reason.
 
 For each material transition, record the starting condition, trigger, visible response, and outcome. Follow failures through safe retry, correction, cancellation, or back navigation. Check the applicable path back to a usable state, including retained input or selection, focus, reading position, and whether users can tell what happened. Use UX-04, UX-05, UX-06, UX-12, and SCREEN-11.

@@ -277,7 +277,13 @@
   const repeatedFrames = [];
   const redundantSeparation = [];
   const accentEdges = [];
+  const componentOverflow = [];
+  const buttonSizeOutliers = [];
+  const iconTextAlignment = [];
+  const repeatedContent = [];
+  const fixedBottomNavigation = [];
   const reviewElements = [];
+  const reviewEntries = new WeakMap();
   const reviewChildren = new Map();
   const reviewedChildCounts = new Map();
   const isScrollRegion = (element, css) => /^(auto|scroll)$/.test(css.overflowY) &&
@@ -318,7 +324,7 @@
     }
     return [];
   };
-  const inspectScrollRegion = ({ element, ancestors }) => {
+  const inspectScrollRegion = ({ element, rect, ancestors }) => {
     if (scrollRegions.length === reviewLimit) return;
     const rows = ancestors.some(node => transformed(style(node))) ? [] : scrollRecords(element);
     const heights = rows.map(({ element: row, rect, css }) => css.overflowY === "visible"
@@ -336,7 +342,8 @@
       typicalRecordHeight: heights.length ? round(typical) : null,
       largestRecordHeight: heights.length ? round(sorted[sorted.length - 1]) : null,
       noCompleteItemFits: heights.length ? sorted[0] > clientHeight + tolerance : null,
-      scrollableAncestorSelector: ancestor ? path(ancestor) : null
+      scrollableAncestorSelector: ancestor ? path(ancestor) : null,
+      ...sidebarRecordFit(element, rect, ancestors, rows, heights)
     });
   };
   const colorDelta = (a, b) => b && a ? Math.max(...a.slice(0, 3).map((channel, index) =>
@@ -564,6 +571,7 @@
       if (css.contentVisibility !== "hidden" && rect.width && rect.height) {
         const entry = { element, css, rect, ancestors };
         reviewElements.push(entry);
+        reviewEntries.set(element, entry);
         if (!reviewChildren.has(parent)) reviewChildren.set(parent, []);
         reviewChildren.get(parent).push(entry);
       }
@@ -583,6 +591,8 @@
         }
       }
       const isControl = rect.width > 0 && rect.height > 0 && element.matches(controlsSelector);
+      const entry = reviewEntries.get(element);
+      if (entry) Object.assign(entry, { fragments, isControl });
       const { clientWidth, clientHeight } = element;
       const scrollX = clientWidth ? Math.max(0, element.scrollWidth - clientWidth) : 0;
       const scrollY = clientHeight ? Math.max(0, element.scrollHeight - clientHeight) : 0;
@@ -664,20 +674,421 @@
     if (truncated) break;
   }
 
+  const geometryThreshold = 2;
+  const edgesOf = rects => ({
+    left: Math.min(...rects.map(rect => rect.left)),
+    right: Math.max(...rects.map(rect => rect.right)),
+    top: Math.min(...rects.map(rect => rect.top)),
+    bottom: Math.max(...rects.map(rect => rect.bottom))
+  });
+  const clientBox = (element, rect = element.getBoundingClientRect()) => {
+    const left = rect.left + element.clientLeft;
+    const top = rect.top + element.clientTop;
+    return { left, top, right: left + element.clientWidth, bottom: top + element.clientHeight };
+  };
+  const intersect = (a, b) => ({
+    left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom)
+  });
+  const overlaps = box => box.right - box.left > geometryThreshold && box.bottom - box.top > geometryThreshold;
+  const verticalScroller = value => /^(auto|scroll)$/.test(value);
+  const horizontalCenter = rect => (rect.left + rect.right) / 2;
+  const verticalCenter = rect => (rect.top + rect.bottom) / 2;
+  const navigationSelector = "nav, [role~=navigation], [role~=tablist]";
+  const sidebarSelector = "aside, [role~=complementary], [class~=sidebar]";
+  const buttonSelector = "button, input[type=button], input[type=submit], input[type=reset], [role~=button]";
+  const isLayer = css => ["absolute", "fixed", "sticky"].includes(css.position);
+  const activeControl = ({ element, css, isControl, ancestors }) => isControl &&
+    css.pointerEvents !== "none" && !element.matches(":disabled") &&
+    !ancestors.some(node => node.getAttribute("aria-disabled") === "true" || node.hasAttribute("inert"));
+
+  const sidebarRecordFit = (region, rect, ancestors, rows, heights) => {
+    const sidebar = ancestors.find(node => node.matches(sidebarSelector));
+    if (!sidebar || rows.length < 2 || rows.some(({ element }) => incompleteSubtree.has(element))) return {};
+    const box = clientBox(region, rect);
+    let top = box.top;
+    let bottom = box.bottom;
+    for (const node of ancestors.slice(1)) {
+      if (node === scrollRoot || node === document.body || style(node).overflowY === "visible") continue;
+      const clip = clientBox(node);
+      top = Math.max(top, clip.top);
+      bottom = Math.min(bottom, clip.bottom);
+    }
+    // Ignore the regional scroll position. A full-width sticky bar consumes its
+    // band when pinned, even when its natural position is outside that band.
+    for (const { element, css, rect: bar, ancestors: barAncestors } of reviewElements) {
+      if (css.position !== "sticky" || !barAncestors.includes(region) || element === region ||
+          rows.some(({ element: row }) => row.contains(element)) ||
+          barAncestors.slice(1, barAncestors.indexOf(region)).some(node => verticalScroller(style(node).overflowY)) ||
+          bar.left > box.left + geometryThreshold || bar.right < box.right - geometryThreshold ||
+          (!surfacePaint(css) && !element.matches("header, footer, " + navigationSelector))) continue;
+      if (css.top !== "auto") top = Math.max(top, box.top + parseFloat(css.top) + bar.height);
+      if (css.bottom !== "auto") bottom = Math.min(bottom, box.bottom - parseFloat(css.bottom) - bar.height);
+    }
+    const usableHeight = Math.max(0, bottom - top);
+    let recordWithActionsCount = 0;
+    const spans = rows.map(({ element: row, rect: rowRect }, index) => {
+      const actions = reviewElements.filter(entry => entry.element !== row && activeControl(entry) &&
+        entry.ancestors.includes(row) && !entry.ancestors.slice(0, entry.ancestors.indexOf(row))
+          .some(node => ["fixed", "sticky"].includes(style(node).position)));
+      if (actions.length || activeControl(reviewEntries.get(row))) recordWithActionsCount++;
+      const actionBoxes = edgesOf([rowRect, ...actions.map(action => action.rect)]);
+      return Math.max(heights[index], Math.max(rowRect.top + heights[index], actionBoxes.bottom) - actionBoxes.top);
+    });
+    const sorted = [...spans].sort((a, b) => a - b);
+    const typical = sorted.length % 2 ? sorted[Math.floor(sorted.length / 2)] :
+      (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+    return {
+      sidebarRecordFit: {
+        sidebarSelector: path(sidebar), usableHeight: round(usableHeight),
+        obscuredHeight: round(region.clientHeight - usableHeight), recordWithActionsCount,
+        typicalRecordAndActionsHeight: round(typical),
+        noCompleteRecordAndActionsFit: sorted[0] > usableHeight + geometryThreshold,
+        typicalRecordAndActionsFits: typical <= usableHeight + geometryThreshold
+      }
+    };
+  };
+
+  const localComponents = new Map();
+  const componentSelector = [
+    "article", "aside", "fieldset", "li", "dialog", "[role~=article]", "[role~=listitem]",
+    "[role~=dialog]", "[class~=card]", "[class~=panel]", controlsSelector
+  ].join(",");
+  const inspectComponentOverflow = ({ element, css, rect, ancestors, fragments, isControl }) => {
+    if (css.writingMode !== "horizontal-tb" || ancestors.some(node => transformed(style(node))) ||
+        (!isControl && !fragments.length)) return;
+    const crossing = { x: null, y: null };
+    const textOverflow = ancestors.some(node => /\bellipsis\b/.test(style(node).textOverflow) ||
+      parseInt(style(node).webkitLineClamp, 10) > 0);
+    for (const node of ancestors) {
+      if (node === scrollRoot || node === document.body || node === root) break;
+      const boxStyle = style(node);
+      if (["fixed", "absolute"].includes(boxStyle.position)) break;
+      if (boxStyle.display === "contents" || boxStyle.display === "inline") continue;
+      const subjects = isControl && node !== element ? [rect, ...fragments] : fragments;
+      if (!subjects.length || !node.clientWidth || !node.clientHeight) continue;
+      const boundary = clientBox(node);
+      const content = edgesOf(subjects);
+      for (const axis of ["x", "y"]) {
+        if (crossing[axis] !== null) continue;
+        const overflow = axis === "x" ? boxStyle.overflowX : boxStyle.overflowY;
+        if (verticalScroller(overflow)) {
+          crossing[axis] = false;
+          continue;
+        }
+        const clipped = clipAxes(overflow);
+        const local = node.matches(componentSelector) || /flex|grid/.test(boxStyle.display) || surfacePaint(boxStyle);
+        if (!clipped && !local) continue;
+        if (!clipped && axis === "y" && !node.matches(componentSelector)) continue;
+        const excess = axis === "x" ? Math.max(boundary.left - content.left, content.right - boundary.right) :
+          Math.max(boundary.top - content.top, content.bottom - boundary.bottom);
+        if (excess <= geometryThreshold) continue;
+        if (textOverflow && !(isControl && node !== element)) {
+          crossing[axis] = false;
+          continue;
+        }
+        crossing[axis] = true;
+        const key = path(node) + axis;
+        if (!localComponents.has(key) && localComponents.size < reviewLimit) {
+          localComponents.set(key, {
+            selector: path(node), axis, clipped, largestExcess: 0, count: 0, samples: []
+          });
+        }
+        const result = localComponents.get(key);
+        if (!result) continue;
+        result.largestExcess = Math.max(result.largestExcess, round(excess));
+        result.count++;
+        if (result.samples.length < 3) result.samples.push({ selector: path(element), kind: isControl ? "control" : "text" });
+      }
+      if (crossing.x !== null && crossing.y !== null) break;
+    }
+  };
+
+  const incompleteSubtree = new WeakSet();
+  for (const { element, ancestors } of reviewElements) {
+    if ((reviewedChildCounts.get(element) || 0) !== element.childElementCount) {
+      for (const node of ancestors) incompleteSubtree.add(node);
+    }
+  }
+  const median = numbers => {
+    const sorted = [...numbers].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  };
+  const oneLine = fragments => fragments.every(fragment =>
+    Math.abs(verticalCenter(fragment) - verticalCenter(fragments[0])) <= geometryThreshold);
+  const meaningfulImage = ({ element, rect }) => element instanceof HTMLImageElement &&
+    element.complete && element.naturalWidth > 0 && rect.width >= 32 && rect.height >= 32;
+  const iconSelector = "svg, img, [role~=img]";
+  const labelGeometry = new Map();
+  for (const entry of reviewElements) {
+    const { element, ancestors, rect, fragments } = entry;
+    const control = ancestors.find(node => node.matches(buttonSelector + ", a[href], [role~=tab]"));
+    if (!control || incompleteSubtree.has(control)) continue;
+    if (!labelGeometry.has(control)) labelGeometry.set(control, { text: [], icons: [] });
+    const label = labelGeometry.get(control);
+    if (element !== control && element.matches(iconSelector) &&
+        !ancestors.slice(1, ancestors.indexOf(control)).some(node => node.matches(iconSelector))) {
+      label.icons.push(entry);
+    }
+    if (fragments.length && !ancestors.slice(0, ancestors.indexOf(control)).some(node => node.matches(iconSelector)) &&
+        rect.width > 1 && rect.height > 1) label.text.push(...fragments);
+  }
+  for (const [element, { text, icons }] of labelGeometry) {
+    if (iconTextAlignment.length === reviewLimit) break;
+    if (icons.length !== 1 || !text.length || !oneLine(text)) continue;
+    const control = reviewEntries.get(element);
+    const icon = icons[0];
+    if (!control || control.css.writingMode !== "horizontal-tb" || meaningfulImage(icon) ||
+        control.ancestors.some(node => transformed(style(node)))) continue;
+    const fontSize = parseFloat(control.css.fontSize);
+    if (icon.rect.height > fontSize * 2 || icon.rect.width > fontSize * 2) continue;
+    const label = edgesOf(text);
+    if (label.right > icon.rect.left + tolerance && icon.rect.right > label.left + tolerance) continue;
+    const centerOffset = verticalCenter(icon.rect) - verticalCenter(label);
+    if (Math.abs(centerOffset) <= Math.max(3, fontSize * 0.2)) continue;
+    iconTextAlignment.push({
+      selector: path(element), iconSelector: path(icon.element),
+      iconBounds: bounds(icon.rect), labelCenterY: round(verticalCenter(label)),
+      verticalCenterOffset: round(centerOffset)
+    });
+  }
+
+  const inspectPeerButtons = (parent, children) => {
+    if (buttonSizeOutliers.length === reviewLimit || reviewedChildCounts.get(parent) !== parent.childElementCount) return;
+    const groups = new Map();
+    for (const entry of children) {
+      const { element, css, rect, ancestors } = entry;
+      if (!element.matches(buttonSelector) || !activeControl(entry) || incompleteSubtree.has(element) ||
+          ancestors.some(node => transformed(style(node))) || css.writingMode !== "horizontal-tb" || isLayer(css) ||
+          element.matches(selectedSelector + ', [aria-pressed=true], [aria-busy=true]')) continue;
+      const { text, icons } = labelGeometry.get(element) || { text: [], icons: [] };
+      if ((text.length && !oneLine(text)) || (!text.length && !icons.length) || icons.length > 1) continue;
+      const label = edgesOf([...text, ...icons.map(icon => icon.rect)]);
+      const labelWidth = label.right - label.left;
+      if (labelWidth > rect.width + geometryThreshold) continue;
+      const key = [element.localName, element.type, css.fontSize, css.fontWeight, css.backgroundColor,
+        css.backgroundImage, css.color, css.borderTopStyle, text.length > 0, icons.length].join("|");
+      if (!groups.has(key)) groups.set(key, []);
+      const rows = groups.get(key);
+      let row = rows.find(group => {
+        const first = group[0].rect;
+        return Math.min(first.bottom, rect.bottom) - Math.max(first.top, rect.top) >=
+          Math.min(first.height, rect.height) / 2;
+      });
+      if (!row) {
+        row = [];
+        rows.push(row);
+      }
+      row.push({ element, rect, labelWidth, chromeWidth: rect.width - labelWidth });
+    }
+    for (const rows of groups.values()) {
+      for (const row of rows) {
+        if (row.length < 3) continue;
+        const heights = row.map(({ rect }) => rect.height);
+        const widths = row.map(({ rect }) => rect.width);
+        const labels = row.map(({ labelWidth }) => labelWidth);
+        const compareOuterWidth = Math.max(...labels) - Math.min(...labels) <= geometryThreshold;
+        const height = median(heights);
+        const width = median(widths);
+        const chrome = median(row.map(({ chromeWidth }) => chromeWidth));
+        const meaningful = (delta, reference) => Math.abs(delta) > Math.max(4, reference * 0.12);
+        for (const [index, peer] of row.entries()) {
+          if (buttonSizeOutliers.length === reviewLimit) return;
+          const peers = row.filter((_, other) => other !== index);
+          const heightOutlier = meaningful(peer.rect.height - height, height) &&
+            peers.filter(other => Math.abs(other.rect.height - height) <= geometryThreshold).length > row.length / 2;
+          // Equal outer widths are expected for stretched groups. For naturally
+          // variable labels, compare the remaining horizontal space instead.
+          const widthOutlier = meaningful(peer.rect.width - width, width) && (compareOuterWidth ||
+            meaningful(peer.chromeWidth - chrome, width)) && peers.filter(other =>
+            compareOuterWidth ? Math.abs(other.rect.width - width) <= geometryThreshold :
+              Math.abs(other.chromeWidth - chrome) <= geometryThreshold).length > row.length / 2;
+          if (!heightOutlier && !widthOutlier) continue;
+          buttonSizeOutliers.push({
+            selector: path(peer.element), groupSelector: path(parent), peerCount: peers.length,
+            size: { width: round(peer.rect.width), height: round(peer.rect.height) },
+            peerMedian: { width: round(width), height: round(height), horizontalSpace: round(chrome) },
+            horizontalSpace: round(peer.chromeWidth), widthOutlier, heightOutlier,
+            peerSelectors: peers.slice(0, 3).map(other => path(other.element))
+          });
+        }
+      }
+    }
+  };
+
+  const repeatRecordSelector = "li, [role~=listitem], article, [role~=article], tr, [role~=row], [class~=card]";
+  const inspectRepeatedContent = (parent, children) => {
+    if (repeatedContent.length === reviewLimit || children.length < 3 ||
+        reviewedChildCounts.get(parent) !== parent.childElementCount ||
+        parent.closest(navigationSelector + ", [role~=listbox], [role~=menu], [role~=tree]")) return;
+    const records = children.filter(({ element, css }) => !isLayer(css) &&
+      !incompleteSubtree.has(element) && element.matches(repeatRecordSelector));
+    if (records.length < 3) return;
+    const groups = { text: new Map(), image: new Map() };
+    const add = (kind, key, record, sample) => {
+      if (!groups[kind].has(key)) groups[kind].set(key, []);
+      groups[kind].get(key).push({ record, sample });
+    };
+    for (const { element: record } of records) {
+      const parts = [];
+      const images = [];
+      let size = 0;
+      for (const entry of reviewElements) {
+        if (!entry.ancestors.includes(record)) continue;
+        if (meaningfulImage(entry) && entry.element.currentSrc.length <= 4096) images.push(entry.element);
+        if (!entry.fragments.length || size > 1000 || entry.ancestors.slice(0, entry.ancestors.indexOf(record))
+          .some(node => node.matches(buttonSelector + ", [aria-hidden=true]"))) continue;
+        for (const node of entry.element.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE || whitespace.test(node.data)) continue;
+          size += node.data.length;
+          if (size > 1000) break;
+          parts.push(node.data);
+        }
+      }
+      const type = recordKind(record) || record.localName;
+      const normalized = size <= 1000 ? parts.join(" ").normalize("NFC").replace(/\s+/gu, " ").trim() : "";
+      if (normalized.length >= 8 && /[\p{L}\p{N}]/u.test(normalized)) {
+        add("text", type + "|" + normalized, record, record);
+      }
+      for (const [index, image] of images.entries()) {
+        if (image.currentSrc) add("image", type + "|" + index + "|" + image.currentSrc, record, image);
+      }
+    }
+    for (const [kind, matches] of Object.entries(groups)) {
+      for (const members of matches.values()) {
+        if (repeatedContent.length === reviewLimit) return;
+        if (members.length < 3) continue;
+        repeatedContent.push({
+          selector: path(parent), kind, count: members.length,
+          sampleSelectors: members.slice(0, 3).map(({ sample }) => path(sample))
+        });
+      }
+    }
+  };
+
+
+  const viewportBox = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const navLayers = new Set();
+  const inspectFixedBottomNavigation = entry => {
+    const { element } = entry;
+    if (fixedBottomNavigation.length === reviewLimit || !element.matches(navigationSelector)) return;
+    const layer = entry.ancestors.find(node => style(node).position === "fixed");
+    if (!layer || navLayers.has(layer) || entry.ancestors.slice(entry.ancestors.indexOf(layer) + 1)
+      .some(node => {
+        const css = style(node);
+        return transformed(css) || css.filter !== "none" || /paint|layout|strict|content/.test(css.contain);
+      })) return;
+    const layerBox = layer.getBoundingClientRect();
+    if (layerBox.bottom < innerHeight - geometryThreshold || layerBox.top < innerHeight / 2 ||
+        layerBox.width < innerWidth * 0.6) return;
+    const band = intersect(layerBox, viewportBox);
+    if (!overlaps(band)) return;
+    navLayers.add(layer);
+    const covered = [];
+    const finalItems = new Map();
+    const isHitByLayer = box => {
+      const x = horizontalCenter(box);
+      const y = verticalCenter(box);
+      return layer.contains(document.elementFromPoint(x, y));
+    };
+    const shiftUp = (box, delta) => ({
+      left: box.left, right: box.right, top: box.top - delta, bottom: box.bottom - delta
+    });
+    for (const subject of reviewElements) {
+      const { element: target, rect, ancestors, fragments } = subject;
+      const control = activeControl(subject);
+      if ((!control && (!fragments.length || ancestors.slice(1).some(node => {
+        const parent = reviewEntries.get(node);
+        return parent && activeControl(parent);
+      }))) || layer.contains(target) || target.contains(layer) ||
+          ancestors.some(node => ["fixed", "sticky"].includes(style(node).position) || transformed(style(node)))) continue;
+      const region = ancestors.slice(1).find(node => isScrollRegion(node, style(node))) || scrollRoot;
+      const clipping = ancestors.slice(1).filter(node => node !== scrollRoot && node !== document.body &&
+        (style(node).overflowX !== "visible" || style(node).overflowY !== "visible"));
+      const clipSubject = (box, delta = 0) => {
+        for (const node of clipping) {
+          const css = style(node);
+          const boundary = shiftUp(clientBox(node), node === region || !region.contains(node) ? 0 : delta);
+          if (css.overflowX !== "visible") {
+            box.left = Math.max(box.left, boundary.left);
+            box.right = Math.min(box.right, boundary.right);
+          }
+          if (css.overflowY !== "visible") {
+            box.top = Math.max(box.top, boundary.top);
+            box.bottom = Math.min(box.bottom, boundary.bottom);
+          }
+        }
+        return box;
+      };
+      const boxes = control ? [rect] : fragments;
+      let overlapHeight = 0;
+      for (const box of boxes) {
+        const overlap = intersect(clipSubject(shiftUp(box, 0)), band);
+        if (overlaps(overlap) && isHitByLayer(overlap)) {
+          overlapHeight = Math.max(overlapHeight, overlap.bottom - overlap.top);
+        }
+      }
+      if (overlapHeight) covered.push({ selector: path(target), kind: control ? "control" : "text",
+        overlapHeight: round(overlapHeight) });
+
+      // Project the lowest meaningful subject in each scroll area to its lower
+      // scroll limit. Nested horizontal scrollers and incomplete scopes are
+      // skipped for this estimate. No scroll position is changed.
+      if (truncated || region === scrollRoot && selector !== undefined ||
+          region !== scrollRoot && (!reviewEntries.has(region) || incompleteSubtree.has(region)) ||
+          clipping.some(node => node !== region && isScrollRegion(node, style(node)))) continue;
+      const remaining = Math.max(0, region.scrollHeight - region.clientHeight - region.scrollTop);
+      if (!remaining) continue;
+      const lowest = Math.max(...boxes.map(box => box.bottom));
+      const last = finalItems.get(region);
+      if (last && lowest < last.bottom - tolerance) continue;
+      let projectedHeight = 0;
+      for (const box of boxes) {
+        const overlap = intersect(clipSubject(shiftUp(box, remaining), remaining), band);
+        if (overlaps(overlap) && isHitByLayer(overlap)) {
+          projectedHeight = Math.max(projectedHeight, overlap.bottom - overlap.top);
+        }
+      }
+      if (last && lowest <= last.bottom + tolerance && (last.kind === "control" || !control) &&
+          last.overlapHeight >= projectedHeight) continue;
+      finalItems.set(region, {
+        selector: path(target), bottom: lowest, kind: control ? "control" : "text",
+        overlapHeight: round(projectedHeight), scrollRemaining: round(remaining)
+      });
+    }
+    const endOfScroll = [...finalItems.entries()].filter(([, result]) => result.overlapHeight > 0).slice(0, 3)
+      .map(([region, { selector, kind, overlapHeight, scrollRemaining }]) => ({
+        selector, kind, overlapHeight, scrollRemaining,
+        scrollRegionSelector: region === scrollRoot ? null : path(region)
+      }));
+    if (covered.length || endOfScroll.length) {
+      fixedBottomNavigation.push({
+        selector: path(element), layerSelector: path(layer), bounds: bounds(layerBox),
+        coveredCount: covered.length, covered: covered.slice(0, 3), endOfScroll
+      });
+    }
+  };
+
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
+    inspectComponentOverflow(entry);
+    inspectFixedBottomNavigation(entry);
     inspectAccentEdges(entry);
     const paint = inspectSeparation(entry);
     if (paint) separation.set(element, paint);
   }
+  componentOverflow.push(...localComponents.values());
   const reportRepeated = (signals, parent, members) => {
     if (members.length < 3 || signals.length === reviewLimit) return;
     signals.push({ selector: path(parent), count: members.length, sampleSelectors: members.slice(0, 3).map(path) });
   };
   for (const [parent, children] of reviewChildren) {
     if (!parent) continue;
+    inspectPeerButtons(parent, children);
+    inspectRepeatedContent(parent, children);
     const dividers = new Map();
     const frames = [];
     for (const { element } of children) {
@@ -718,7 +1129,10 @@
     truncated,
     minTarget,
     measurements,
-    reviewSignals: { nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges },
+    reviewSignals: {
+      nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges,
+      componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation
+    },
     ...primary
   };
 }
