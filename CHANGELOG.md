@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Extend existing rules for reopening panels, long sheets, selected options, conditional actions, numeric keypads, swipe navigation, onboarding actions and video, keyboard carousels, image magnification, hover targets, responsive component documentation, component properties, and interactive handoff.
+- Strengthen Anti-Slop checks for animated gradients and headlines, intrusive hover effects, and loading motion that misrepresents progress.
+- Add web signals for sheet header visibility, selected option visibility, onboarding action drift, video overlay contrast, and hover target drift.
+- Add UX research guidance, evidence kinds in audit reports, and validation that keeps hypotheses and research needs out of verified coverage.
+
 - Extend existing rules for visual anchors, avatar proportions, responsive sizing, media actions, destructive colors, small-screen dialogs, one-handed reach, conversation rows, action copy, motion hierarchy, loading continuity, carousel controls, and component documentation and parity.
 - Refine Anti-Slop checks for decorative icons, unusable tab bar treatments, intrusive empty-state artwork, and motion without a task role.
 - Add web signals for avatar proportion, dialog title and close-control collision, corner action drift, carousel control contrast on rendered media, and clipping under fixed size constraints.

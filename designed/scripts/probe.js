@@ -134,6 +134,14 @@
     };
   };
   const neighborSample = compareNeighbors ? { primaryNeighbors: samplePrimaryNeighbors() } : {};
+  if (primaryElement && compareNeighbors) {
+    neighborSample.primaryScrollOffsets = [];
+    for (let node = primaryElement.parentElement; node && node !== scrollRoot; node = node.parentElement) {
+      if (node.scrollLeft || node.scrollTop) {
+        neighborSample.primaryScrollOffsets.push([round(node.scrollLeft), round(node.scrollTop)]);
+      }
+    }
+  }
   if (primaryOnly) return { viewport: viewportGeometry(), ...primary, ...neighborSample };
 
   let scopes;
@@ -2134,15 +2142,84 @@
 
   const headingSelector = "h1,h2,h3,h4,h5,h6,[role~=heading]";
   const dialogSelector = "dialog[open], [role~=dialog], [role~=alertdialog]";
+  const sheetHeaderVisibility = [];
+  const selectedOptionVisibility = [];
+  const choiceListSelector = "[role~=listbox], [role~=radiogroup]";
+  const dialogTitle = dialog => {
+    const labels = (dialog.getAttribute("aria-labelledby") || "").trim().split(/\s+/);
+    const heading = labels.length === 1 && labels[0] ? document.getElementById(labels[0]) :
+      dialog.querySelector(headingSelector);
+    return heading?.closest(dialogSelector) === dialog ? heading : null;
+  };
+  const dialogCloseButton = button => {
+    const name = (button.getAttribute("aria-label") || button.getAttribute("title") ||
+      button.textContent).trim();
+    return /^(close|dismiss)( (this )?(dialog|modal|window))?$/i.test(name) ||
+      ["close", "request-close"].includes(button.getAttribute("command"));
+  };
+  const verticalVisibility = (entry, scroller) => {
+    const scrollBox = clientBox(scroller);
+    const visibleHeight = Math.max(0, Math.min(entry.rect.bottom, scrollBox.bottom) -
+      Math.max(entry.rect.top, scrollBox.top));
+    const edge = entry.rect.top < scrollBox.top ? "above" :
+      entry.rect.bottom > scrollBox.bottom ? "below" : null;
+    return { visibleFraction: round(visibleHeight / entry.rect.height), edge };
+  };
+  const usableScrollRegion = node => {
+    if (!isScrollRegion(node, style(node))) return false;
+    const viewport = clippedVisibleBox(node);
+    return Boolean(viewport && viewport.width >= 24 && viewport.height >= 24);
+  };
+  const inspectSheetHeader = entry => {
+    if (sheetHeaderVisibility.length >= reviewLimit) return;
+    const { element, ancestors, rect } = entry;
+    if (!element.matches(headingSelector + ", " + buttonSelector)) return;
+    const dialog = element.closest(dialogSelector);
+    if (!dialog || !reviewEntries.has(dialog) || dialog.matches("[aria-hidden=true]") ||
+        (dialog.localName !== "dialog" && dialog.getAttribute("aria-modal") !== "true")) return;
+    if (ancestors.some(node => transformed(style(node)))) return;
+    const kind = element.matches(headingSelector) ? "title" : "close";
+    const scroller = ancestors.slice(1).find(node => dialog.contains(node) && usableScrollRegion(node));
+    if (!scroller || scroller.scrollTop <= geometryThreshold) return;
+    if (kind === "title" && element !== dialogTitle(dialog)) return;
+    if (kind === "close" && (!dialogCloseButton(element) ||
+        (!element.closest("header, [data-dialog-header]") &&
+          rect.top - clientBox(scroller).top + scroller.scrollTop > 96))) return;
+    const visibility = verticalVisibility(entry, scroller);
+    if (visibility.edge !== "above" || visibility.visibleFraction >= 0.5) return;
+    sheetHeaderVisibility.push({
+      selector: path(dialog), headerPartSelector: path(element), scrollRegionSelector: path(scroller),
+      kind, visibleFraction: visibility.visibleFraction, scrollTop: round(scroller.scrollTop)
+    });
+  };
+  const inspectSelectedOption = entry => {
+    if (selectedOptionVisibility.length >= reviewLimit) return;
+    const { element, ancestors } = entry;
+    const list = element.closest(choiceListSelector);
+    if (!list || !reviewEntries.has(list) || element.closest("[aria-hidden=true], [inert]") ||
+        ancestors.some(node => transformed(style(node)))) return;
+    const isSelected = list.matches("[role~=listbox]") ?
+      element.matches("[role~=option][aria-selected=true]") :
+      element.matches("[role~=radio][aria-checked=true], input[type=radio]:checked");
+    if (!isSelected) return;
+    const dialog = list.closest(dialogSelector);
+    const scroller = ancestors.slice(1).find(node => (list.contains(node) ||
+      (dialog && dialog.contains(node) && node.contains(list))) && usableScrollRegion(node));
+    if (!scroller) return;
+    const visibility = verticalVisibility(entry, scroller);
+    if (!visibility.edge || visibility.visibleFraction >= 0.5) return;
+    selectedOptionVisibility.push({
+      selector: path(element), listSelector: path(list), scrollRegionSelector: path(scroller),
+      ...visibility, scrollTop: round(scroller.scrollTop)
+    });
+  };
   const inspectModalHeader = ({ element, css, rect, ancestors }) => {
     if (modalHeaderCollision.length === reviewLimit || !element.matches(dialogSelector) ||
         incompleteSubtree.has(element) || !clippedVisibleBox(element) ||
         ancestors.some(node => transformed(style(node))) ||
         (element.localName !== "dialog" && element.getAttribute("aria-modal") !== "true")) return;
-    const labels = (element.getAttribute("aria-labelledby") || "").trim().split(/\s+/);
-    const heading = labels.length === 1 && labels[0] ? document.getElementById(labels[0]) :
-      element.querySelector(headingSelector);
-    if (!heading || heading.closest(dialogSelector) !== element || !reviewEntries.has(heading)) return;
+    const heading = dialogTitle(element);
+    if (!heading || !reviewEntries.has(heading)) return;
     const header = heading.closest("header, [data-dialog-header]");
     const title = [];
     const pending = [reviewEntries.get(heading)];
@@ -2160,9 +2237,7 @@
     for (const close of element.querySelectorAll(buttonSelector)) {
       if (modalHeaderCollision.length === reviewLimit) break;
       if (close.closest(dialogSelector) !== element || !reviewEntries.has(close)) continue;
-      const name = (close.getAttribute("aria-label") || close.getAttribute("title") || close.textContent || "").trim();
-      if (!/^(close|dismiss)( (this )?(dialog|modal|window))?$/i.test(name) &&
-          !["close", "request-close"].includes(close.getAttribute("command"))) continue;
+      if (!dialogCloseButton(close)) continue;
       const entry = reviewEntries.get(close);
       const button = visibleLayoutBox(entry.rect, entry.ancestors.slice(1), viewportBox);
       if (!overlaps(button) || (!header?.contains(close) && button.top - rect.top > Math.min(96, rect.height / 2))) continue;
@@ -2210,6 +2285,8 @@
     inspectComponentOverflow(entry);
     inspectAvatar(entry);
     inspectModalHeader(entry);
+    inspectSheetHeader(entry);
+    inspectSelectedOption(entry);
     if (compareCorners) inspectCornerAction(entry);
     inspectFloatingLabel(entry);
     inspectRowAction(entry);
@@ -2281,7 +2358,8 @@
       truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,
       floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction,
       iconToLineHeightMismatch, mobileMenuAlignment, calendarHeaderVisibility,
-      avatarTextProportion, modalHeaderCollision, fixedSizeContentOverflow, cornerActionDrift
+      avatarTextProportion, modalHeaderCollision, fixedSizeContentOverflow, cornerActionDrift,
+      sheetHeaderVisibility, selectedOptionVisibility
     },
     ...(compareCorners && { cornerSamples }),
     ...primary,

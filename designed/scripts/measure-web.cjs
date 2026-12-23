@@ -6,7 +6,7 @@ const { createRequire } = require('node:module')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { exploreStates } = require('./explore-web-states.cjs')
-const { measureCarouselContrast } = require('./carousel-contrast.cjs')
+const { measureCarouselContrast, measureVideoContrast } = require('./carousel-contrast.cjs')
 
 const DEFAULT_SIZES = '320x640,768x1024,1280x800'
 const FIXTURE_ORIGIN = 'http://designed.invalid'
@@ -28,12 +28,14 @@ The command writes JSON to stdout and errors to stderr.
   --primary-selector <CSS>     Identify one visible action or action slot in both states
   --compare-with <file|URL>    Measure the second state at the same sizes and schemes
   --explore-states             Explore native states in a trusted local .html or .htm fixture
+  --hover-selector <CSS>       Measure one target before and during hover in a trusted local HTML fixture
   --executable <path>          Use an installed Chromium or Chrome binary
   -h, --help                   Show this help
 
 Local fixtures use an offline HTTP origin. Relative assets may load from
 the fixture's directory and its subdirectories. Remote pages use live networking.
-State exploration disables page JavaScript and cannot be combined with --compare-with.
+State exploration and hover measurement disable page JavaScript.
+State exploration cannot be combined with --compare-with.
 Playwright or playwright-core and a compatible browser must already be installed.
 `
 
@@ -42,7 +44,7 @@ class RunnerError extends Error {}
 function parse(args) {
   const known = new Set([
     'sizes', 'scheme', 'selector', 'min-target', 'limit', 'wait-for', 'executable',
-    'primary-selector', 'compare-with', 'explore-states',
+    'primary-selector', 'compare-with', 'explore-states', 'hover-selector',
   ])
   const options = Object.create(null)
   let input
@@ -110,6 +112,13 @@ function parse(args) {
   if (explore && (primarySelector || compareWith)) {
     throw new RunnerError('--explore-states cannot be combined with --primary-selector or --compare-with.')
   }
+  const hoverSelector = options['hover-selector']
+  if (hoverSelector && (/^https?:/i.test(input.trimStart()) || !/\.html?$/i.test(input))) {
+    throw new RunnerError('--hover-selector requires a local HTML fixture.')
+  }
+  if (hoverSelector && compareWith) {
+    throw new RunnerError('--hover-selector cannot be combined with --compare-with.')
+  }
   if (Boolean(primarySelector) !== Boolean(compareWith)) {
     throw new RunnerError('Use --primary-selector and --compare-with together.')
   }
@@ -117,7 +126,7 @@ function parse(args) {
   return {
     input, sizes, schemes: scheme === 'both' ? ['light', 'dark'] : [scheme],
     probeOptions: { selector: options.selector, minTarget, limit, primarySelector },
-    compareWith, explore,
+    compareWith, explore, hoverSelector,
     waitFor: options['wait-for'],
     executablePath: options.executable && path.resolve(options.executable),
   }
@@ -240,15 +249,16 @@ async function waitForFixtureLayout(page) {
 }
 
 async function measure(browser, source, options, viewport, scheme, expression, explorationExpression) {
+  const isolated = options.explore || options.hoverSelector
   const context = await attempt('Could not create the Chromium context.', () => browser.newContext({
     viewport,
     colorScheme: scheme,
     offline: Boolean(source.root),
     serviceWorkers: source.root ? 'block' : 'allow',
-    ...(options.explore && { javaScriptEnabled: false, acceptDownloads: false }),
+    ...(isolated && { javaScriptEnabled: false, acceptDownloads: false }),
   }))
   try {
-    if (source.root) await routeFixture(context, source, options.explore)
+    if (source.root) await routeFixture(context, source, isolated)
     const page = await context.newPage()
     const response = await attempt('Navigation failed or timed out.', () => page.goto(source.url, {
       waitUntil: 'domcontentloaded',
@@ -259,7 +269,7 @@ async function measure(browser, source, options, viewport, scheme, expression, e
         page.waitForSelector(`css=${options.waitFor}`, { state: 'visible', timeout: NAVIGATION_TIMEOUT }))
     }
     const fontsReady = await attempt('The page did not reach a measurement frame.', () =>
-      options.explore ? waitForFixtureLayout(page) :
+      isolated ? waitForFixtureLayout(page) :
       withDeadline(page.evaluate(async () => {
         await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2_000))])
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -268,6 +278,9 @@ async function measure(browser, source, options, viewport, scheme, expression, e
     const result = await attempt('The probe failed. The scope selector must be valid and match an element.', () =>
       withDeadline(page.evaluate(expression), MEASUREMENT_TIMEOUT))
     if (result.reviewSignals) {
+      result.reviewSignals.videoOverlayContrast = await withDeadline(
+        measureVideoContrast(page, options.probeOptions), MEASUREMENT_TIMEOUT)
+        .catch(() => [{ status: 'unverified', reason: 'video-contrast-measurement-unavailable' }])
       result.reviewSignals.carouselControlContrast = await withDeadline(
         measureCarouselContrast(page, options.probeOptions), MEASUREMENT_TIMEOUT)
         .catch(() => [{ status: 'unverified', reason: 'contrast-measurement-unavailable' }])
@@ -278,6 +291,11 @@ async function measure(browser, source, options, viewport, scheme, expression, e
         if (page.url() !== source.url) throw new Error('The fixture document changed')
         return evidence
       })
+    }
+    if (result.reviewSignals && options.hoverSelector) {
+      result.reviewSignals.hoverTargetDrift = await withDeadline(
+        measureHoverTarget(page, options.hoverSelector, options.probeOptions.selector), MEASUREMENT_TIMEOUT)
+        .catch(() => [{ status: 'unverified', reason: 'hover-measurement-unavailable' }])
     }
     return {
       ...result,
@@ -321,6 +339,96 @@ function comparePrimaryActions(initial, comparison) {
     status: delta.distance > PRIMARY_ACTION_TOLERANCE ? 'shifted' : 'stable',
     delta,
   }
+}
+
+function compareOnboardingAction(initial, comparison, position) {
+  if (position.status === 'unverified') return unverified(position.reason ||
+    [position.first, position.second].find(sample => sample.status === 'unverified')?.reason ||
+    'action-unavailable')
+  if (JSON.stringify(initial.primaryScrollOffsets) !== JSON.stringify(comparison.primaryScrollOffsets)) {
+    return unverified('scroll-position-mismatch')
+  }
+  const before = position.first.rect
+  const after = position.second.rect
+  const width = round(after.width - before.width)
+  const height = round(after.height - before.height)
+  return {
+    status: Math.max(position.delta.distance, Math.abs(width), Math.abs(height)) > PRIMARY_ACTION_TOLERANCE ?
+      'shifted' : 'stable',
+    tolerance: PRIMARY_ACTION_TOLERANCE, before, after,
+    delta: { ...position.delta, width, height },
+  }
+}
+
+function hoverGeometry({ selector, scope, pointer }) {
+  const pointHits = (element, point) => element.contains(document.elementFromPoint(point.x, point.y))
+  const roots = scope ? [...document.querySelectorAll(scope)] : [document.body]
+  const matches = [...document.querySelectorAll(selector)].filter(element => roots.some(root => root.contains(element)))
+  if (matches.length !== 1) return { reason: 'hover-target-missing-or-ambiguous' }
+  const [element] = matches
+  const rect = element.getBoundingClientRect()
+  if (!element.matches('button, a[href], input[type=button], input[type=submit], [role~=button], [role~=link]') ||
+      element.closest(':disabled, [aria-disabled=true], [inert], [aria-hidden=true]') ||
+      !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
+      rect.width < 8 || rect.height < 8 ||
+      (!pointer && (rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight))) {
+    return { reason: 'hover-target-not-available' }
+  }
+
+  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  if (!pointer && !pointHits(element, center)) return { reason: 'hover-target-center-occluded' }
+  const parts = []
+  for (let node = element; node.parentElement; node = node.parentElement) {
+    const index = Array.prototype.indexOf.call(node.parentElement.children, node) + 1
+    parts.unshift(' > :nth-child(' + index + ')')
+  }
+  const neutralPoint = [
+    { x: 1, y: 1 }, { x: innerWidth - 2, y: 1 },
+    { x: 1, y: innerHeight - 2 }, { x: innerWidth - 2, y: innerHeight - 2 },
+  ].find(point => !pointHits(element, point))
+  const box = Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Math.round(rect[key] * 100) / 100]))
+  const scroll = [window.scrollX, window.scrollY]
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (node.scrollLeft || node.scrollTop) scroll.push(node.scrollLeft, node.scrollTop)
+  }
+  return {
+    selector: ':root' + parts.join(''), center, neutralPoint, box, scroll,
+    hovered: element.matches(':hover'), hits: pointer ? pointHits(element, pointer) : undefined,
+  }
+}
+
+async function measureHoverTarget(page, selector, scope) {
+  const initial = await page.evaluate(hoverGeometry, { selector, scope })
+  if (initial.reason || !initial.neutralPoint) return [unverified(initial.reason || 'no-neutral-pointer-position')]
+  await page.mouse.move(initial.neutralPoint.x, initial.neutralPoint.y)
+  await delay(80)
+  const before = await page.evaluate(hoverGeometry, { selector, scope })
+  if (before.reason || before.hovered) return [unverified(before.reason || 'hover-baseline-unavailable')]
+  await page.mouse.move(before.center.x, before.center.y)
+  const samples = []
+  for (const interval of [0, 32, 64, 96, 160, 240]) {
+    if (interval) await delay(interval)
+    samples.push(await page.evaluate(hoverGeometry, { selector, scope, pointer: before.center }))
+  }
+  const observed = samples.filter(sample => !sample.reason && sample.selector === before.selector &&
+    JSON.stringify(sample.scroll) === JSON.stringify(before.scroll))
+  if (!observed.length) return [unverified('hover-state-not-comparable')]
+  let largest
+  for (const { box } of observed) {
+    const delta = displacement(before.box, box)
+    const width = round(box.width - before.box.width)
+    const height = round(box.height - before.box.height)
+    const change = Math.max(delta.distance, Math.abs(width), Math.abs(height))
+    if (!largest || largest.change < change) largest = { box, delta, width, height, change }
+  }
+  const pointerMiss = observed.some(sample => sample.hits === false)
+  if (!pointerMiss && !observed.some(sample => sample.hovered)) return [unverified('hover-state-not-observed')]
+  if (!pointerMiss && largest.change <= PRIMARY_ACTION_TOLERANCE) return []
+  return [{
+    selector: before.selector, status: 'shifted', before: before.box, after: largest.box, pointerMiss,
+    tolerance: PRIMARY_ACTION_TOLERANCE,
+    delta: { ...largest.delta, width: largest.width, height: largest.height },
+  }]
 }
 
 function compareButtonNeighbors(initial, comparison) {
@@ -429,9 +537,11 @@ async function main() {
           const second = await measure(browser, comparison, options, viewport, scheme, comparisonExpression)
             .catch(() => null)
           run.primaryActionComparison = comparePrimaryActions(run, second)
+          run.reviewSignals.onboardingActionDrift = compareOnboardingAction(run, second, run.primaryActionComparison)
           run.reviewSignals.buttonNeighborShift = compareButtonNeighbors(run, second)
           delete run.primaryAction
           delete run.primaryNeighbors
+          delete run.primaryScrollOffsets
         }
         runs.push(run)
       }

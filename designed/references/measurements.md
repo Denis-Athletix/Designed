@@ -85,6 +85,14 @@ Read `reviewSignals.scrollRegions` for internal regions with vertical overflow t
 
 Read `truncated` and check the scope before drawing conclusions. Each signal reports up to 25 candidates where applicable. The fixed navigation estimate assumes stable geometry and layer order. Verify virtualized lists, scrolling transitions, and keyboard focus in the running interface.
 
+### State changes, overlays, and target stability
+
+- **DIALOG-01** — Read `reviewSignals.sheetHeaderVisibility` when less than half of an identifiable title or close control remains visible above the content of a recognized open dialog or sheet after internal scrolling. Sample a populated view after internal scrolling. Inspect the pinned header, focus, and exit in the running interface.
+- **PICKER-01** — Read `reviewSignals.selectedOptionVisibility` when less than half of an explicitly selected option is visible in a supported scrolling listbox or radio group. Check the list immediately after opening or reopening and look for a usable selection summary. Native select popups, unrendered options, and virtualized content require a separate check.
+- **ONBOARD-01** — Read `reviewSignals.onboardingActionDrift` when `--primary-selector` and `--compare-with` compare a persistent entry action between two onboarding steps. Use the same control, viewport, theme, and relevant scroll position in both states. Compare the control's position and size and verify its identity, destination, and keyboard order separately.
+- **SCREEN-04** — Read `reviewSignals.videoOverlayContrast` for low contrast in recognized text and simple text controls over a video that is already playing. The runner compares composited pixels at sampled playback times and keeps screenshot data in memory. Paused playback, uncertain geometry, and unsupported text treatments can leave the check unverified. Inspect poster frames, focus indicators, SVG icons, and other representative moments separately.
+- **HOVER-01** — Read `reviewSignals.hoverTargetDrift` when `--hover-selector` opts into real pointer movement on a matching control in a trusted local fixture. Compare the painted hit area before and during hover. Check nearby targets and repeat from other approach directions as needed. This measurement samples real hover for about 600 milliseconds without clicking. Use a local HTML fixture and represent the interaction with CSS, as this mode disables JavaScript and blocks requests outside the fixture. Run it separately from `--compare-with`.
+
 ### Responsive cards, dialogs, and carousel controls
 
 - **AVATAR-01** — Read `reviewSignals.avatarTextProportion` for avatar sizes that differ substantially from the height of a nearby one- or two-line text block in a recognized avatar row. Check the actual image, name, and metadata together. Confirm the intended role and compare equivalent rows with enlarged text.

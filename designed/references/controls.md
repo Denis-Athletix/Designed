@@ -30,8 +30,8 @@
 
 - **When** — A compact picker opens a list of options from a trigger.
 - **Avoid** — Clipping options at the edge, closing after each multi-select choice, or disabling an option without explaining how to make it available.
-- **Do** — Give the trigger a label and visible open state. Use native selection when it meets the requirements. For custom popups, flip or resize within the viewport and allow the options to scroll. Support keyboard movement, selection and Escape, and restore focus to the trigger. Offer filtering for long or hard-to-scan lists. Keep a multi-select open while users choose and expose the selected count. Explain prerequisites for unavailable choices in accessible text.
-- **Verify** — Open near every viewport edge, at increased zoom and with the on-screen keyboard visible. Find a long-list option by typing, select several values, then dismiss and reopen using the keyboard.
+- **Do** — Give the trigger a label and visible open state. Use native selection when it meets the requirements. For custom popups, flip or resize within the viewport and allow the options to scroll. Support keyboard movement, selection and Escape, and restore focus to the trigger. Offer filtering for long or hard-to-scan lists. Keep a multi-select open while users choose and expose the selected count. Explain prerequisites for unavailable choices in accessible text. On open and reopen, make the current selection easy to find. For a single selected item, bring it into view when it exists in the current list. For multiple selections or an item outside the current results, expose selected values in a summary or offer a way to reveal them. Keep selected state distinct from focus. Preserve the user's reading position during interaction unless moving it is needed to keep the focused option visible.
+- **Verify** — Open near every viewport edge, at increased zoom and with the on-screen keyboard visible. Find a long-list option by typing, select several values, then dismiss and reopen using the keyboard. Repeat with a selection deep in the list and with an applied query. Confirm that users can see or reach the selected value and that scrolling to it keeps the rest of the task usable.
 
 ### COMMAND-01 — Searchable commands and execution feedback
 
@@ -113,7 +113,8 @@
 - **Avoid** — Requiring a simulated first hover tap, hiding the main action on touch, or exposing invisible controls in the keyboard sequence.
 - **Do** — Keep essential actions visible or available from a persistent named trigger. Treat hover as an enhancement for devices that support it. Reveal relevant controls on keyboard focus as well, without repositioning the item. Verify access to the same actions via direct controls or an overflow menu on touch.
   - **Avatar stack** — If fanning out overlapping avatars helps distinguish people, expand within reserved space or in an overlay clear of nearby controls. Keep the pointer region stable so the expansion stays open as users move across it. Make names and any actions available from a focusable control that also works on touch.
-- **Verify** — Use a coarse pointer, then a keyboard, then a mouse. Confirm that the first intentional tap works and no control disappears while it has focus. For an avatar stack, move between expanded avatars and tab through any controls. Check names and actions with touch and check adjacent targets during expansion.
+  - **Stable targets during motion** — Keep the hit area anchored if the icon, fill, or text follows the pointer or animates on hover. Keep the original target clickable while moving into it and near each edge. Keep the visual effect clear of adjacent targets and preserve activation with reduced motion.
+- **Verify** — Use a coarse pointer, then a keyboard, then a mouse. Confirm that the first intentional tap works and no control disappears while it has focus. For an avatar stack, move between expanded avatars and tab through any controls. Check names and actions with touch and check adjacent targets during expansion. Approach an animated control from multiple sides, pause near an edge, and check that the original position and neighboring controls stay usable during and after the effect.
 
 ### SPLIT-01 — Resizing and reopening panes
 
@@ -124,11 +125,12 @@
 
 ### SWIPE-01 — Reveal, commit, and recover
 
-- **When** — A horizontal swipe reveals or invokes a row action.
+- **When** — A horizontal swipe reveals a row action or changes the displayed content.
 - **Avoid** — Firing an action during a tentative reveal, triggering actions during vertical scrolling, or assigning irreversible operations to an unconfirmed gesture.
 - **Do** — Use a short gesture to reveal labeled actions and a clearly signaled longer threshold only for safe or reversible actions. Commit on release. Keep direction consistent with the product and its platform. Make every action available from a visible control or menu. Supply undo after a reversible full swipe.
   - **Stretching actions** — An action surface can stretch as the row follows the finger to show how much is revealed. Keep labels readable, actions distinct, and the commit cue tied to the actual threshold. Snap to usable targets when the user leaves actions open. Close the reveal on cancellation.
-- **Verify** — Scroll diagonally, release below the commit threshold, cross it then retreat, and commit deliberately. Interrupt the gesture and verify no action fires. Check the label and target of each revealed action after release. Check the equivalent menu action and undo.
+  - **Content browsing** — Provide labeled previous and next controls or another equivalent path. Keep tentative movement separate from committed selection. Canceling the gesture restores the current item, its position, and its available actions. Ensure a diagonal or vertical scroll keeps its expected destination. Apply GALLERY-01 for keyboard selection in a carousel.
+- **Verify** — Scroll diagonally, release below the commit threshold, cross it then retreat, and commit deliberately. Interrupt the gesture and verify no action fires. Check the label and target of each revealed action after release. Check the equivalent menu action and undo. Browse forward and back without swiping. Cancel a partial swipe after starting to read an item and check that its place and selection remain available.
 
 ### DRAG-01 — Drop preview and equivalent actions
 

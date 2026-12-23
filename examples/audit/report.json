@@ -4,39 +4,46 @@
     {
       "id": "platform",
       "status": "checked",
-      "evidence": "Chromium opened examples/before.html as a local HTML document and rendered the Project search panel at 1280 × 720 CSS pixels."
+      "evidence": "Chromium opened examples/before.html as a local HTML document and rendered the Project search panel at 1280 × 720 CSS pixels.",
+      "evidenceKind": "observed"
     },
     {
       "id": "inventory",
       "status": "checked",
-      "evidence": "In examples/before.html, main > section.panel contains the query input, the inline Filters disclosure, and the results section. Opening Filters exposed the options without leaving that screen."
+      "evidence": "In examples/before.html, main > section.panel contains the query input, the inline Filters disclosure, and the results section. Opening Filters exposed the options without leaving that screen.",
+      "evidenceKind": "observed"
     },
     {
       "id": "ui-empty-contrast",
       "status": "issue",
       "finding": "1",
-      "evidence": "With Atlas entered and zero results, Chromium computed #999999 for the 14 px message at #empty-message and #FFFFFF for its enclosing .panel. The contrast ratio is 2.85:1."
+      "evidence": "With Atlas entered and zero results, Chromium computed #999999 for the 14 px message at #empty-message and #FFFFFF for its enclosing .panel. The contrast ratio is 2.85:1.",
+      "evidenceKind": "observed"
     },
     {
       "id": "ux-recover-atlas",
       "status": "issue",
       "finding": "2",
-      "evidence": "With Atlas entered, #count showed 0 projects and #empty-message said No results. The active Archived option was hidden inside Filters. Focus Filters and press Enter, Tab to All statuses, then press Enter. #count changed to 1 project and #query still contained Atlas."
+      "evidence": "With Atlas entered, #count showed 0 projects and #empty-message said No results. The active Archived option was hidden inside Filters. Focus Filters and press Enter, Tab to All statuses, then press Enter. #count changed to 1 project and #query still contained Atlas.",
+      "evidenceKind": "reproduced"
     },
     {
       "id": "slop-01",
       "status": "checked",
-      "evidence": "In the initial zero-result view of examples/before.html, one .panel groups the query, Filters button, and results. The empty message sits in the results section without a card of its own."
+      "evidence": "In the initial zero-result view of examples/before.html, one .panel groups the query, Filters button, and results. The empty message sits in the results section without a card of its own.",
+      "evidenceKind": "observed"
     },
     {
       "id": "state-populated",
       "status": "checked",
-      "evidence": "After choosing All statuses with the keyboard in examples/before.html, #count displayed 1 project and #atlas displayed Atlas with its Active status."
+      "evidence": "After choosing All statuses with the keyboard in examples/before.html, #count displayed 1 project and #atlas displayed Atlas with its Active status.",
+      "evidenceKind": "reproduced"
     },
     {
       "id": "state-no-match",
       "status": "checked",
-      "evidence": "With All statuses active, replace Atlas with Orion in #query. #count returned to 0 projects and Chromium hid the Atlas row."
+      "evidence": "With All statuses active, replace Atlas with Orion in #query. #count returned to 0 projects and Chromium hid the Atlas row.",
+      "evidenceKind": "reproduced"
     }
   ],
   "fixes": []

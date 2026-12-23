@@ -15,6 +15,8 @@ RULE_OPTIONAL = {"platform", "inventory", "measurements"}
 MODES = {"quick", "audit", "deep"}
 RESULT_STATUSES = ("checked", "issue", "unverified", "na")
 STATUSES = RESULT_STATUSES + ("missing",)
+OBSERVATION_KINDS = {"observed", "reproduced"}
+RESEARCH_KINDS = {"hypothesis", "research-needed"}
 PLACEHOLDERS = {
     "checked", "done", "ok", "pass", "passed", "complete", "verified", "issue",
     "screenshot", "measurement", "observed", "looks good", "no issues", "works",
@@ -125,6 +127,15 @@ class AuditValidator:
                 rules.add(rule)
         return rules
 
+    def evidence_kind(self, row, location):
+        if "evidenceKind" not in row:
+            return None
+        kind = self.string(row, "evidenceKind", location)
+        if kind and kind not in OBSERVATION_KINDS | RESEARCH_KINDS:
+            self.errors.append(f"{location} has an invalid evidenceKind {kind!r}.")
+            return ""
+        return kind
+
     def result_status(self, row, check_id):
         location = f"Result {check_id!r}"
         status = self.string(row, "status", location)
@@ -134,6 +145,15 @@ class AuditValidator:
         evidence = self.string(row, "evidence", location, required=False)
         reason = self.string(row, "reason", location, required=False)
         finding = self.string(row, "finding", location, required=False)
+        kind = self.evidence_kind(row, location)
+        if kind == "":
+            return "unverified"
+        if kind in RESEARCH_KINDS:
+            if has_observation(reason):
+                self.gaps.append(f"{location} remains unverified ({kind}): {reason}")
+            else:
+                self.gaps.append(f"{location} needs a specific reason for unverified evidence ({kind}).")
+            return "unverified"
         if status in {"checked", "issue"} and not has_observation(evidence):
             self.gaps.append(f"{location} lacks specific evidence.")
             return "unverified"
@@ -152,7 +172,17 @@ class AuditValidator:
         for finding, row in self.rows(report, "fixes", "Report", key="finding", required=False).items():
             location = f"Fix {finding!r}"
             evidence = self.string(row, "evidence", location, required=False)
-            if finding not in findings:
+            kind = self.evidence_kind(row, location)
+            if kind == "":
+                statuses.append("unverified")
+                continue
+            if kind in RESEARCH_KINDS:
+                reason = self.string(row, "reason", location, required=False)
+                if has_observation(reason):
+                    self.gaps.append(f"{location} remains unverified ({kind}): {reason}")
+                else:
+                    self.gaps.append(f"{location} needs fresh verification evidence ({kind}).")
+            elif finding not in findings:
                 self.gaps.append(f"{location} does not reference an observed issue.")
             elif not has_observation(evidence) or normalize(evidence) in findings[finding]:
                 self.gaps.append(f"{location} needs fresh verification evidence.")

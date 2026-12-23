@@ -35,7 +35,7 @@ Plan relevant rule IDs from the rulebooks for each check. Platform, inventory an
 
 ## 3. Execute and record evidence
 
-Run each check under its planned conditions with authorized environments, accounts and data. Use [Measurements](measurements.md) where supported and confirm signals in context. Capture enough evidence to repeat the check. Use an artifact locator, route, screen label, fixture name or action trace and a specific observation. Record the condition and result. A journey transition needs an observed trigger and outcome. An image establishes what it depicts. Use redacted evidence and paths appropriate to the current audience.
+Run each check under its planned conditions with authorized environments, accounts and data. Use [Measurements](measurements.md) where supported and confirm signals in context. Capture enough evidence to repeat the check. Use an artifact locator, route, screen label, fixture name or action trace and a specific observation. Record the condition and result. A journey transition needs an observed trigger and outcome. An image establishes what it depicts. Use redacted evidence and paths appropriate to the current audience. Apply [UX research and evidence](research.md) to distinguish direct observations and reproduced behavior from hypotheses and research needs.
 
 | Result | Required evidence or reason |
 |---|---|
@@ -52,7 +52,7 @@ Save a plan before exercising the interface. Keep the audit artifacts outside th
 
 Use a JSON plan with `mode`, `scope`, and `platform` strings. The `inventory` array contains objects with a unique `id` and `source`. The `checks` array contains objects with `id`, `screen`, `group`, `subject`, `state`, `size`, `input`, and a `rules` array of IDs. The `screen` field references an inventory ID. Provide a nonempty string for each string field. Where a dimension has no physical value, describe the context, for example `"size": "source inspection"`. Deep plans may include `exclusions` objects with `rules` and `reason`.
 
-Use a JSON report with an `author` and a `results` array. Reference the planned check by `id` and use its result as the `status`. Supply `evidence`, `reason`, and `finding` when required by the result. Use finding numbers as stable strings across check rows, the written audit, and later verification. Leave a planned check in place when evidence is unavailable.
+Use a JSON report with an `author` and a `results` array. Reference the planned check by `id` and use its result as the `status`. Supply `evidence`, `reason`, and `finding` when required by the result. Use finding numbers as stable strings across check rows, the written audit, and later verification. Leave a planned check in place when evidence is unavailable. In new reports, classify evidence on result rows and fix rechecks with `evidenceKind` when you supply evidence or record research uncertainty. Use `observed`, `reproduced`, `hypothesis`, or `research-needed`. Mark planned checks supported only by `hypothesis` or `research-needed` as `unverified` and give the reason or needed research. Use `observed` or `reproduced` for `checked` and `issue` results and fix rechecks. The validator accepts older reports without `evidenceKind`.
 
 ### Independent review
 
