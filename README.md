@@ -34,19 +34,21 @@ You can also attach a screenshot. It can establish visual evidence. Interaction,
 
 The original queue hides a row inside a tiny scroll area while half the panel sits empty. The revision shows all three files and explains which one to retry and which to replace. [See the recovery checks](examples/README.md#upload-queue)
 
+During the same batch, the revised queue shows how much of the current file has uploaded. [See the active upload state](examples/README.md#while-uploads-are-active)
+
 ### How much did I keep this month?
 
 ![Before and after a cash flow dashboard redesign with the same figures](examples/cashflow.png)
 
-The original dashboard gives three totals equal weight. The revision puts June’s net cash flow of $4,280 beside the comparison with May. [See the dashboard checks](examples/README.md#cash-flow)
+The original dashboard gives three totals equal weight. The revision leads with June’s net cash flow of $4,280, up $640 from May’s $3,640. [See the dashboard checks](examples/README.md#cash-flow)
 
 ### Can I get back to my project in one click?
 
-| Before · Open the filter menu | After · Clear the filter |
+| Before | After |
 | --- | --- |
-| ![The Archived filter is still active after one click](examples/before-step.png) | ![Atlas appears after one click and the query stays intact](examples/after-step.png) |
+| ![Atlas search with a closed Filters menu, zero projects and a No results message](examples/before.png) | ![Atlas search with the Archived filter shown, an explanation and a Show Atlas button](examples/after.png) |
 
-Both searches start with zero results for “Atlas”. The first click opens a menu on the left and reveals the missing project on the right. [Try both search flows and read the audit](examples/README.md#project-search)
+[Try both search flows and read the audit](examples/README.md#project-search)
 
 The first three comparisons are illustrative layouts with fictional data. The search example includes working HTML and keyboard checks.
 
@@ -54,7 +56,7 @@ The first three comparisons are illustrative layouts with fictional data. The se
 
 Designed numbers findings across **UX** and **UI**. Each finding includes severity, evidence, impact, a proposed change and a repeatable check. Coverage identifies tested states and gaps. After you approve specific items, ask the agent to implement them and verify the original findings.
 
-- [Platform checks](designed/references/platforms.md) cover browser interfaces and native apps on iOS, iPadOS, macOS, and Android across supported window sizes and input methods.
+- Every review starts with [Platform Detection](designed/references/platforms.md#platform-detection). Designed checks the target in its actual runtime and reports tested surfaces, window sizes, and gaps. Hybrid apps require coverage of both the shell and embedded content when both are in scope.
 - [Dashboard checks](designed/references/rules.md#dashboard-metrics) start with the reader's decision. They check comparable periods and definitions, then reconcile the headline figures with charts and detail records.
 
 ## Choose a review

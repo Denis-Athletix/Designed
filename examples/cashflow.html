@@ -233,6 +233,12 @@
     line-height: 17px;
   }
   .after .change strong { color: var(--accent); font-weight: 700; }
+  .after .comparison-base {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 17px;
+  }
   .after .stats { display: grid; gap: 10px; margin: 0; }
   .after .stat {
     display: flex;
@@ -303,6 +309,13 @@
   @media (max-width: 959px) {
     .board { width: min(100%, 476px); height: auto; grid-template-columns: minmax(0, 1fr); gap: 25px; padding-inline: 26px; }
     .app { height: auto; min-height: 478px; }
+  }
+  @media (max-width: 420px) {
+    .after .headline { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+    .after .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .after .stat { display: grid; gap: 3px; }
   }
   @media (max-width: 388px) {
     .board { padding-inline: 12px; }
@@ -416,7 +429,8 @@
         <div>
           <h3>Net cash flow</h3>
           <p class="amount">$4,280</p>
-          <p class="change"><strong>+17.6%</strong> vs. May</p>
+          <p class="change"><strong>+$640 (+17.6%)</strong></p>
+          <p class="comparison-base">May net cash flow $3,640</p>
         </div>
         <dl class="stats">
           <div class="stat"><dt>Income</dt><dd>$12,640</dd></div>

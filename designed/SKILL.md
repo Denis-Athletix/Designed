@@ -5,6 +5,12 @@ description: Audits website and app UX and UI, including state coverage, Anti-Sl
 
 # Designed
 
+## Platform Detection
+
+Before every Designed audit, focused review, or verification, run [Platform Detection](references/platforms.md#platform-detection). Identify the requested target and its primary runtime. Select the applicable checks before evaluating the interface. Follow explicit platform, evidence, and access constraints.
+
+Start the report with **Platform coverage**. Record what you inspected and which checks remain unverified. Mark coverage **Partial** if an in-scope surface, condition, or layer could not be tested. Browser fallback can support web findings and leaves native coverage unverified.
+
 ## Choose a review mode
 
 Treat the phrases below as natural language requests. Follow the specified scope and combine explicit modifiers. Accessibility, stress testing, and consistency can span UX and UI where both affect the selected check. When the scope is open, follow `designed audit`, including its State Coverage Audit and Anti-Slop pass.
@@ -39,8 +45,6 @@ Use the brief, supplied materials, and observed interface to identify the audien
 | Mail | Fast triage and retrieval, saved drafts, clear recipients, and reliable send status. |
 | Landing page | A clear proposition, relevant proof, and an obvious next action. |
 | AI product | Clear capabilities, visible progress and uncertainty, review of outputs, and control over consequential actions. |
-
-Use [Platform checks](references/platforms.md) to select the checks for the observed surface, window, and input methods. Apply Apple Human Interface Guidelines to native iOS, iPadOS, and macOS surfaces. Apply Android system conventions and Material 3 patterns to native Android surfaces. Use browser conventions for web content, including content inside an app shell. Report platform findings under the applicable existing rule IDs.
 
 ## Inspect and report
 
@@ -106,7 +110,7 @@ Report each existing issue once under its original number. If a check reveals a 
 ## Approved changes
 
 1. Implement only the approved items and keep their original numbers. Reuse existing components, design tokens, and interaction patterns. Request any missing files, access, or authorization needed for a specific item.
-2. Re-run affected tasks from their normal entry through the outcome and relevant recovery paths. Recheck affected states, transitions, and risk combinations using the same procedure as in Verify. Compare visual changes before and after at the same sizes and states. Recheck composition, affected peers, defining product cues, and original breakpoints.
+2. Run Platform Detection before verification. Re-run affected tasks from their normal entry through the outcome and relevant recovery paths. Recheck affected states, transitions, and risk combinations using the same procedure as in Verify. Compare visual changes before and after at the same sizes and states. Recheck composition, affected peers, defining product cues, and original breakpoints.
 3. Test changed interactions with keyboard and touch where supported. Check reduced motion when animation changes. Report implementation and verification by finding number using the statuses above.
 
 ## Rule maintenance

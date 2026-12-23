@@ -30,17 +30,25 @@ Each pair uses the same fictional data and the same viewport on both sides. The 
 
 [View the layout source](queue.html) · [UX-11](../designed/references/ux.md) · [UPLOAD-02](../designed/references/workflows.md#upload-02--recover-one-transfer-at-a-time) · [LOAD-03](../designed/references/rules.md#load-03--trustworthy-progress)
 
+### While uploads are active
+
+![Upload queue before and after, showing one uploaded file, one queued file and 156 of 248 MB transferred for the current file](queue-active.png)
+
+Earlier in the same batch, `daybreak.mp4` has uploaded, `ridgeline.mov` has transferred 156 of 248 MB, and `tidepool.avi` is queued. The revised queue shows the file count and labels the current transfer in megabytes. When the batch finishes, the final counts and recovery actions take over.
+
+[Open the active layout](queue.html?state=active) · [Open the finished layout](queue.html)
+
 ## Cash flow
 
 **How much did I keep this month?** The original dashboard gives income, spending and net cash flow equal weight. The comparison with May sits below the chart.
 
 ![Finance dashboard before and after, grouping net cash flow, monthly change and trend](cashflow.png)
 
-**UX** · Lead with June’s net cash flow of $4,280 and the 17.6% increase over May. Keep income and spending together so the reader can check the arithmetic.
+**UX** · Lead with June’s net cash flow of $4,280. Show May’s $3,640 alongside the $640 increase (17.6%). Keep income and spending together so the reader can check the arithmetic.
 
 **UI** · Keep the existing typeface. Use size and spacing to distinguish the total from its breakdown. Connect the eight observations with straight segments on a labeled dollar scale so the reader can see each dip.
 
-**Check** · Subtract $8,360 in spending from $12,640 in income. The result should match both the headline and the end of the chart. In a working dashboard, change the date range and verify every figure follows it.
+**Check** · Subtract $8,360 in spending from $12,640 in income. The result should match both the headline and the end of the chart. Divide the $640 increase by May’s $3,640 to verify the rounded percentage. In a working dashboard, change the date range and verify every figure follows it.
 
 [View the layout source](cashflow.html) · [DASH-02, DASH-03 and DASH-08](../designed/references/rules.md)
 
@@ -50,8 +58,8 @@ Open [before.html](before.html) and [after.html](after.html) locally in a browse
 
 | Before · Hidden filter | After · Visible filter |
 | --- | --- |
-| ![No results with the status hidden](before.png) | ![Archived status and a Clear filters button](after.png) |
-| **One click on Filters** opens the menu. | **One click on Clear filters** reveals Atlas. |
+| ![Atlas search with zero projects and no visible active filter](before.png) | ![Atlas search with a removable Archived filter, an explanation and a Show Atlas button](after.png) |
+| **One click on Filters** opens the menu. | **One click on Show Atlas** reveals Atlas. |
 | ![Status menu open with Archived selected](before-step.png) | ![One result with the Atlas project marked Active](after-step.png) |
 
 ## Reproduce the audit
@@ -64,7 +72,7 @@ Open [before.html](before.html) and [after.html](after.html) locally in a browse
 
 The screen says “No results” and the filter button says “Filters”. To find Atlas, users must open the menu, discover the active restriction and select “All statuses”. The restriction persists as they edit the query. The project is recoverable, but the initial message gives no reason to suspect a filter.
 
-Show “Archived” on the control, name the search scope in the message and offer “Clear filters”. Keep the query. Verify that the action shows the active project, returns focus to the filter control and leaves “Atlas” in the input.
+Show a removable “Archived” filter beneath the search field. Explain why it hides Atlas and offer “Show Atlas” when removing Archived would reveal a match for the entered query. Keep the query when either action removes the filter.
 
 ### UI findings
 
@@ -78,7 +86,9 @@ The only explanation in the empty state uses 14 px text in `#999999` on white. I
 
 | Finding | Result on the revised example |
 | --- | --- |
-| 1 | **Fixed.** Tab to “Clear filters” and press Enter. Atlas appears with its Active status, the query stays intact and focus returns to the filter. Select Archived again to reproduce the empty state. |
-| 2 | **Fixed.** The rendered message now has 7.58:1 contrast at the same font size. |
+| 1 | **Fixed.** Tab to “Show Atlas” and press Enter. Atlas appears with its Active status, the query stays intact and focus returns to Filters. Open Filters and select Archived to reproduce the empty state. The “Remove Archived filter” button also reveals Atlas in this state. |
+| 2 | **Fixed.** The explanation uses 14 px text with 7.58:1 contrast against white. |
 
-Tested in Chromium at 320, 390 and 1280 CSS pixels wide. The images show the top of the 390 px view. The example covers local filtering and keyboard recovery. Server errors, touch devices and screen reader output remain unverified.
+Change the query to “Orion” or leave it blank. Check that “Show Atlas” disappears. Open Filters and press Escape to check that the menu closes and focus returns to Filters.
+
+The example covers local filtering and keyboard recovery. Server errors, touch devices and screen reader output remain unverified.

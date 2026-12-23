@@ -153,7 +153,7 @@
       font-size: 11px;
       font-weight: 750;
     }
-    .old-gate { display: block; color: #3a635b; font-size: 10px; font-weight: 600; }
+    .old-gate { display: block; color: #3a635b; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .boarding-time { padding: 0 0 2px 16px; border-left: 1px solid #dde3e9; }
     .boarding-time dd { margin-top: 4px; font-size: 32px; line-height: 1.08; font-weight: 760; letter-spacing: -.035em; }
     .passenger {
@@ -204,11 +204,10 @@
       .airport b { font-size: clamp(36px, 11vw, 43px); }
       .airport small { font-size: 11px; }
       .route-line { margin-top: 9px; }
-      .gate-row { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px; }
+      .gate-row { grid-template-columns: minmax(max-content, 1.55fr) minmax(0, 1fr); gap: 9px; }
       .gate-copy dd { gap: 6px; }
       .gate-copy b { font-size: 36px; }
       .gate-change { font-size: 10px; padding-inline: 5px; }
-      .old-gate { font-size: 9px; }
       .boarding-time { padding-left: 10px; }
       .boarding-time dd { font-size: 28px; }
       .passenger { grid-template-columns: minmax(0, 1.35fr) .55fr .64fr .8fr; gap: 6px; }

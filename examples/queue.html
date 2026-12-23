@@ -204,6 +204,45 @@
   .studio-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .studio-header .studio-action { background: #363a43; color: #e8ebf3; }
   .file .studio-action { min-width: 99px; }
+  .board [hidden] { display: none; }
+
+  .active-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+  .active-summary span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .board[data-state="active"] .files { gap: 17px; margin-top: 17px; }
+  .board[data-state="active"] .file { grid-template-columns: 64px minmax(0, 1fr); }
+  .transfer-status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+    color: var(--accent);
+  }
+  .transfer-size { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .transfer-progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin-top: 8px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 5px;
+    background: #546077;
+    color: var(--accent);
+  }
+  .transfer-progress::-webkit-progress-bar { background: #546077; }
+  .transfer-progress::-webkit-progress-value { border-radius: 5px; background: var(--accent); }
+  .transfer-progress::-moz-progress-bar { border-radius: 5px; background: var(--accent); }
   @media (max-width: 959px) {
     .board {
       width: min(100%, 460px);
@@ -221,6 +260,7 @@
     .thumb { width: 46px; height: 40px; }
     .file-name { font-size: 14px; }
     .file .studio-action { min-width: 0; padding-inline: 7px; font-size: 12px; }
+    .board[data-state="active"] .file { grid-template-columns: 46px minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -256,13 +296,17 @@
             <ol class="old-files" aria-label="Files">
               <li class="old-file">
                 <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
-                <b>ridgeline.mov</b><span>248 MB</span><span class="failure">Connection lost</span>
-                <span class="old-action">Retry</span>
+                <b>ridgeline.mov</b><span>248 MB</span>
+                <span class="failure" data-finished-only>Connection lost</span>
+                <span data-active-only hidden>Uploading</span>
+                <span class="old-action" data-finished-only>Retry</span>
               </li>
               <li class="old-file">
                 <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
-                <b>tidepool.avi</b><span>86 MB</span><span class="failure">Unsupported format</span>
-                <span class="old-action">Replace</span>
+                <b>tidepool.avi</b><span>86 MB</span>
+                <span class="failure" data-finished-only>Unsupported format</span>
+                <span data-active-only hidden>Queued</span>
+                <span class="old-action" data-finished-only>Replace</span>
               </li>
               <li class="old-file">
                 <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
@@ -289,7 +333,10 @@
           <span aria-hidden="true">+</span> Add files
         </button>
       </header>
-      <p class="upload-summary">1 uploaded, 2 failed</p>
+      <p class="upload-summary" data-finished-only>1 uploaded, 2 failed</p>
+      <p class="upload-summary active-summary" data-active-only hidden>
+        1 of 3 uploaded <span>1 uploading · 1 queued</span>
+      </p>
       <ol class="files" aria-label="Files">
         <li class="file">
           <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -303,10 +350,15 @@
           </svg>
           <div>
             <h3 class="file-name">ridgeline.mov</h3>
-            <p class="file-status file-issue" id="ridgeline-status">Connection lost</p>
+            <p class="file-status file-issue" id="ridgeline-status" data-finished-only>Connection lost</p>
+            <p class="file-status transfer-status" data-active-only hidden>
+              Uploading <span class="transfer-size">156 of 248 MB</span>
+            </p>
+            <progress class="transfer-progress" value="156" max="248"
+              aria-label="Upload progress for ridgeline.mov" aria-valuetext="156 of 248 MB" data-active-only hidden></progress>
           </div>
           <button class="studio-action" type="button" aria-label="Retry upload for ridgeline.mov"
-            aria-describedby="ridgeline-status">Retry upload</button>
+            aria-describedby="ridgeline-status" data-finished-only>Retry upload</button>
         </li>
         <li class="file">
           <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -320,13 +372,14 @@
           </svg>
           <div>
             <h3 class="file-name">tidepool.avi</h3>
-            <p class="file-status" id="tidepool-status">
+            <p class="file-status" id="tidepool-status" data-finished-only>
               <span class="file-issue">Unsupported format</span><br>
               Use MP4 or MOV
             </p>
+            <p class="file-status" data-active-only hidden>Queued · 86 MB</p>
           </div>
           <button class="studio-action" type="button" aria-label="Replace file tidepool.avi"
-            aria-describedby="tidepool-status">Replace file</button>
+            aria-describedby="tidepool-status" data-finished-only>Replace file</button>
         </li>
         <li class="file">
           <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -339,12 +392,22 @@
           </svg>
           <div>
             <h3 class="file-name">daybreak.mp4</h3>
-            <p class="file-status file-done">Uploaded</p>
+            <p class="file-status file-done">Uploaded<span class="transfer-size" data-active-only hidden> · 124 MB</span></p>
           </div>
         </li>
       </ol>
     </div>
   </section>
 </main>
+<script>
+  if (new URLSearchParams(window.location.search).get('state') === 'active') {
+    const board = document.querySelector('.board');
+    board.dataset.state = 'active';
+    board.setAttribute('aria-label', 'Before and after: tracking uploads in progress');
+    for (const element of board.querySelectorAll('[data-active-only], [data-finished-only]')) {
+      element.hidden = element.hasAttribute('data-finished-only');
+    }
+  }
+</script>
 </body>
 </html>
