@@ -1,13 +1,15 @@
 // Serialized into Chromium. Keep observations limited to structural selectors,
 // native state, geometry, and the scroll-region fields emitted by the probe.
-function exploreStates(probe, { selector, limit = 500 }) {
+function exploreStates(probe, { selector, limit = 500 }, captureDisclosureSiblings) {
   const elementLimit = Math.min(limit, 500)
   const traceLimit = 12
   const geometryTolerance = 0.5
   const geometryChangeLimit = 20
+  const disclosureFindingLimit = 25
   const root = document.documentElement
   const scopes = selector === undefined ? [document.body || root] : document.querySelectorAll(selector)
   const traces = []
+  const disclosureSiblingDisplacement = []
   const skipped = {}
   const limitations = [
     'Trusted local fixture with JavaScript disabled and subframes blocked.',
@@ -132,7 +134,11 @@ function exploreStates(probe, { selector, limit = 500 }) {
       element.open = false
       addStep(element, trace, disclosureStep(element, 'collapsed'))
     }
+    const remainingFindings = disclosureFindingLimit - disclosureSiblingDisplacement.length
+    const compareSiblings = remainingFindings > 0 &&
+      captureDisclosureSiblings?.(element, { visibleRect, structuralSelector, seen })
     element.open = true
+    if (compareSiblings) disclosureSiblingDisplacement.push(...compareSiblings().slice(0, remainingFindings))
     const { reviewSignals, truncated: probeTruncated } = probe({ selector: trace.selector, limit: elementLimit })
     addStep(element, trace, {
       ...disclosureStep(element, 'expanded'),
@@ -248,7 +254,7 @@ function exploreStates(probe, { selector, limit = 500 }) {
   }
   return {
     traces, skipped, truncated, limitations, inspected: elements.length, elementLimit, traceLimit,
-    geometryTolerance, geometryChangeLimit,
+    geometryTolerance, geometryChangeLimit, disclosureSiblingDisplacement,
   }
 }
 

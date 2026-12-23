@@ -27,6 +27,26 @@ Use the [audit report format](audit.md#4-reconcile-the-plan-and-report) to recor
 
 Present a goal in the participant's own terms and let them choose the route. Ask open questions, such as “What did you expect to happen here?” Prefer a recent real example when asking about past behavior. Give the participant time to finish. Ask them to clarify in their own words. Record observed actions and participant statements separately from interpretations. Record any help given before completion.
 
+### Reduce bias in interviews and task tests
+
+Explain the session and confirm consent. Ask about a recent example to establish context. Give the participant a realistic task and follow up on their choices before closing with an open invitation to add anything. Tell participants the session evaluates the interface. Give them room to act and record any prompt, assistance, or change of behavior relevant to the observation. Ask what they did or expected and make it easy to report confusion, dissatisfaction, or a workaround. This helps reduce observer effects and socially desirable answers.
+
+Write your assumptions and the evidence that would challenge them before the session. Preserve surprising or contradictory observations. Review the same notes with a second team member when an interpretation materially affects a decision.
+
+### Synthesize observations into themes
+
+Capture one observation per note with its task, conditions, and anonymized evidence ID. Group related notes by patterns that emerge in the data. Name each group by the user goal or problem it captures. Keep exceptions and competing explanations visible. Trace each conclusion back to its notes. Prioritize themes by impact and supported frequency within the sample. A cluster of notes may come from one attempted task or participant, so count distinct observations using the unit defined for that study.
+
+### Test the order of decision content
+
+1. Ask representative users about a recent decision. Record what prompted it, what made them hesitate, and what evidence resolved each doubt.
+2. Map each motivation and doubt to the evidence users sought. Mark proposed links as hypotheses wherever observations or participant accounts do not support them.
+3. Give users a realistic decision task with the current and proposed page orders. Keep copy and evidence comparable when testing order alone. Record when users understand the offer, what they search for or revisit, and which evidence they use before choosing a next step. Revise the order with [SCREEN-01](screen.md#screen-01--hierarchy-and-composition) where the test shows an unresolved doubt or a late answer.
+
+### Represent access needs
+
+Consider permanent, temporary, and situational constraints for the same task. Use these to select conditions for the audit or research, such as operating with one hand, reading at enlarged text size, or following a video with its audio muted. Record the effect of available alternatives. Treat simulated conditions as audit observations and use research with affected people to understand lived experience and workarounds.
+
 ### Metrics and limits
 
 Name the metric, event or task definition, denominator, time window, and population. Report sample size and exclusions, especially when attempts were lost, stopped, or assisted. Compare like conditions when choosing a baseline. State selection, instrumentation, or coverage limits. Describe uncertainty and alternative explanations when the evidence cannot isolate a cause. Findings from a small study can identify a problem and its circumstances. Estimate population frequency only with evidence that supports that scope.

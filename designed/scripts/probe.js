@@ -795,6 +795,8 @@
   const localComponents = new Map();
   const fixedSizeContentOverflow = [];
   const clippedComponentNodes = new Map();
+  const buttonLabelOverflow = [];
+  const reportedButtonLabelBoundaries = new WeakMap();
   const pixelConstraint = (node, axis) => {
     if (!node.computedStyleMap) return null;
     const dimension = axis === "x" ? "width" : "height";
@@ -845,6 +847,10 @@
         if (excess <= geometryThreshold) continue;
         if (textOverflow && !(isControl && node !== element)) {
           crossing[axis] = false;
+          continue;
+        }
+        if (reportedButtonLabelBoundaries.get(element)?.get(node)?.has(axis)) {
+          if (clipped) crossing[axis] = true;
           continue;
         }
         crossing[axis] = true;
@@ -1172,6 +1178,145 @@
     }
     return false;
   };
+  const inspectButtonLabel = ({ element, css, rect, ancestors }, viewport) => {
+    const label = labelGeometry.get(element);
+    if (buttonLabelOverflow.length === reviewLimit || !element.matches(buttonSelector) ||
+        !label?.text.length || css.writingMode !== "horizontal-tb" ||
+        ancestors.some(node => transformed(style(node)) || blockEffects(style(node))) ||
+        !overlaps(visibleLayoutBox(rect, ancestors.slice(1), viewport))) return;
+    const minimumExcess = Math.max(4, parseFloat(css.fontSize) * 0.2);
+    const records = new Map();
+    const claimed = [];
+    for (const owner of label.owners) {
+      const chain = owner.ancestors.slice(0, owner.ancestors.indexOf(element) + 1);
+      if (chain.slice(0, -1).some(node => isLayer(style(node)) || transformed(style(node)) ||
+          blockEffects(style(node)))) continue;
+      const ink = edgesOf(owner.fragments);
+      for (const axis of ["x", "y"]) {
+        for (const node of chain) {
+          const boxStyle = style(node);
+          const overflow = axis === "x" ? boxStyle.overflowX : boxStyle.overflowY;
+          if (verticalScroller(overflow)) break;
+          if ((node !== element && !clipAxes(overflow)) ||
+              !node.clientWidth || !node.clientHeight || ["inline", "contents"].includes(boxStyle.display)) continue;
+          const box = clientBox(node);
+          const excess = axis === "x" ? Math.max(box.left - ink.left, ink.right - box.right) :
+            Math.max(box.top - ink.top, ink.bottom - box.bottom);
+          if (excess <= minimumExcess) continue;
+          if (/\bellipsis\b/.test(boxStyle.textOverflow) || parseInt(boxStyle.webkitLineClamp, 10) > 0) {
+            const content = boundedText(node, true);
+            if (content?.value && hasFullTextRecovery(node, chain.slice(chain.indexOf(node)).concat(ancestors.slice(1)),
+              content.value)) break;
+          }
+          claimed.push({ owner: owner.element, node, axis });
+          if (excess > (records.get(axis)?.excess || 0)) records.set(axis, {
+            axis, boundarySelector: path(node), excess, clipped: clipAxes(overflow)
+          });
+          if (clipAxes(overflow)) break;
+        }
+      }
+    }
+    if (!records.size) return;
+    for (const { owner, node, axis } of claimed) {
+      if (!reportedButtonLabelBoundaries.has(owner)) reportedButtonLabelBoundaries.set(owner, new Map());
+      const boundaries = reportedButtonLabelBoundaries.get(owner);
+      if (!boundaries.has(node)) boundaries.set(node, new Set());
+      boundaries.get(node).add(axis);
+    }
+    buttonLabelOverflow.push({ selector: path(element), overflow: [...records.values()]
+      .map(record => ({ ...record, excess: round(record.excess) })) });
+  };
+
+  const decorativeUnderlineMismatch = [];
+  const explicitUnderlineSelector = "[data-underline], .underline";
+  const underlineAnchorSelector = `h1, h2, h3, h4, h5, h6, [role~=heading], a[href], label,
+    ${buttonSelector}, ${explicitUnderlineSelector}`;
+  const inspectDecorativeUnderline = ({ element, css, rect, ancestors }, viewport) => {
+    if (decorativeUnderlineMismatch.length === reviewLimit || !element.matches(underlineAnchorSelector) ||
+        incompleteSubtree.has(element) || css.writingMode !== "horizontal-tb" ||
+        element.closest(navigationSelector + ", [role~=tab], [aria-selected=true], [aria-current]:not([aria-current=false])") ||
+        ancestors.some(node => transformed(style(node)) || blockEffects(style(node)) ||
+          style(node).textDecorationLine.includes("underline"))) return;
+    const content = boundedText(element, true);
+    if (!content?.value || !/[\p{L}\p{N}]/u.test(content.value)) return;
+    const fragments = [];
+    for (const node of content.nodes) {
+      for (let owner = node.parentElement; owner !== element; owner = owner.parentElement) {
+        const ownerStyle = style(owner);
+        if (!["inline", "contents"].includes(ownerStyle.display) || isLayer(ownerStyle) ||
+            transformed(ownerStyle) || blockEffects(ownerStyle) || ownerStyle.writingMode !== css.writingMode ||
+            ownerStyle.textDecorationLine.includes("underline")) return;
+      }
+      range.selectNodeContents(node);
+      for (const box of range.getClientRects()) {
+        if (!box.width || !box.height) continue;
+        const lineage = reviewEntries.get(node.parentElement).ancestors;
+        const visible = visibleLayoutBox(box, lineage, viewport);
+        if (visible.right - visible.left < box.width - tolerance || visible.bottom - visible.top < box.height - tolerance) return;
+        fragments.push(box);
+      }
+    }
+    if (!fragments.length || !oneLine(fragments)) return;
+    const label = edgesOf(fragments);
+    const textWidth = label.right - label.left;
+    const explicit = element.matches(explicitUnderlineSelector);
+    const strips = [];
+    const painted = paint => paint.visibility === "visible" && !blockEffects(paint) &&
+      (color(paint.backgroundColor)?.[3] > 0 || ["solid", "dotted", "dashed", "double"].includes(paint.borderBottomStyle) &&
+        color(paint.borderBottomColor)?.[3] > 0);
+    for (const child of reviewChildren.get(element) || []) {
+      const marked = child.element.matches(explicitUnderlineSelector);
+      if ((!marked && !child.element.matches('[aria-hidden="true"]')) || child.element.childElementCount ||
+          child.element.textContent.trim() || !painted(child.css) || transformed(child.css)) continue;
+      strips.push({ source: "element", selector: path(child.element), rect: child.rect, explicit: explicit || marked });
+    }
+    if (css.position !== "static" && css.display !== "inline" && hasGeneratedContent(element)) {
+      for (const source of ["::before", "::after"]) {
+        const paint = getComputedStyle(element, source);
+        if (paint.content !== '""' || paint.display === "none" || paint.position !== "absolute" ||
+            !painted(paint) || transformed(paint) || sides.some(side => parseFloat(paint["margin" + side]))) continue;
+        const border = side => parseFloat(paint["border" + side + "Width"]) || 0;
+        const padding = side => parseFloat(paint["padding" + side]) || 0;
+        const extra = (first, last) => paint.boxSizing === "border-box" ? 0 :
+          border(first) + border(last) + padding(first) + padding(last);
+        const width = parseFloat(paint.width) + extra("Left", "Right");
+        const height = parseFloat(paint.height) + extra("Top", "Bottom");
+        if (!(width > 0 && height > 0)) continue;
+        const host = clientBox(element, rect);
+        const left = paint.left !== "auto" ? host.left + parseFloat(paint.left) : host.right - parseFloat(paint.right) - width;
+        const top = paint.top !== "auto" ? host.top + parseFloat(paint.top) : host.bottom - parseFloat(paint.bottom) - height;
+        if (!Number.isFinite(left) || !Number.isFinite(top)) continue;
+        strips.push({ source, rect: { left, top, right: left + width, bottom: top + height }, explicit });
+      }
+    }
+    if (explicit && ["solid", "dotted", "dashed", "double"].includes(css.borderBottomStyle) &&
+        color(css.borderBottomColor)?.[3] > 0 && ["Top", "Left", "Right"].every(side => !parseFloat(css[`border${side}Width`]))) {
+      strips.push({ source: "border-bottom", rect: { left: rect.left, right: rect.right,
+        top: rect.bottom - parseFloat(css.borderBottomWidth), bottom: rect.bottom }, explicit });
+    }
+    const candidates = strips.filter(({ rect: strip }) => {
+      const thickness = strip.bottom - strip.top;
+      const width = strip.right - strip.left;
+      const distance = strip.top - label.bottom;
+      const clip = visibleLayoutBox(strip, ancestors, viewport);
+      return thickness > 0 && thickness <= 6 && width >= 12 && textWidth >= 14 &&
+        distance >= -3 && distance <= Math.max(6, parseFloat(css.fontSize) * 0.4) &&
+        Math.min(Math.abs(strip.left - label.left), Math.abs(strip.right - label.right),
+          Math.abs(horizontalCenter(strip) - horizontalCenter(label))) <= 4 &&
+        clip.right - clip.left >= width - tolerance && clip.bottom - clip.top >= thickness - tolerance;
+    });
+    if (candidates.length !== 1) return;
+    const [strip] = candidates;
+    const underlineWidth = strip.rect.right - strip.rect.left;
+    const delta = underlineWidth - textWidth;
+    // A short, unmarked rule may be a section accent. Require an explicit
+    // underline when a shorter rule could be intentional.
+    if (Math.abs(delta) <= Math.max(6, textWidth * 0.15) ||
+        (delta < 0 && (!strip.explicit || underlineWidth < textWidth * 0.35))) return;
+    decorativeUnderlineMismatch.push({ selector: path(element), source: strip.source,
+      ...(strip.selector && { underlineSelector: strip.selector }), textWidth: round(textWidth),
+      underlineWidth: round(underlineWidth), delta: round(delta) });
+  };
   const inspectTruncatedText = ({ element, css, rect, ancestors }, viewport) => {
     if (truncatedText.length === reviewLimit || incompleteSubtree.has(element) ||
         css.writingMode !== "horizontal-tb") return;
@@ -1191,6 +1336,7 @@
     let beyondInlineEdge = false;
     let beyondClamp = false;
     for (const node of content.nodes) {
+      const claimed = reportedButtonLabelBoundaries.get(node.parentElement)?.get(element);
       for (let parent = node.parentElement; parent !== element; parent = parent.parentElement) {
         const childStyle = style(parent);
         if (!["inline", "contents"].includes(childStyle.display) || childStyle.position !== "static" ||
@@ -1199,8 +1345,10 @@
       range.selectNodeContents(node);
       for (const box of range.getClientRects()) {
         if (!box.width || !box.height) continue;
-        beyondInlineEdge ||= Math.max(boundary.left - box.left, box.right - boundary.right) > geometryThreshold;
-        beyondClamp ||= box.top >= boundary.bottom - tolerance && box.bottom > boundary.bottom + geometryThreshold;
+        beyondInlineEdge ||= !claimed?.has("x") &&
+          Math.max(boundary.left - box.left, box.right - boundary.right) > geometryThreshold;
+        beyondClamp ||= !claimed?.has("y") && box.top >= boundary.bottom - tolerance &&
+          box.bottom > boundary.bottom + geometryThreshold;
       }
     }
     const lineClamped = excessY > geometryThreshold && beyondClamp;
@@ -1385,7 +1533,11 @@
 
   const viewportBox = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   for (const entry of reviewElements) {
+    inspectButtonLabel(entry, viewportBox);
+  }
+  for (const entry of reviewElements) {
     inspectTruncatedText(entry, viewportBox);
+    inspectDecorativeUnderline(entry, viewportBox);
     inspectTopHeader(entry, viewportBox);
     collectMapMarker(entry, viewportBox);
     inspectCardGrid(entry, viewportBox);
@@ -1489,6 +1641,95 @@
         selector: path(element), layerSelector: path(layer), bounds: bounds(layerBox),
         coveredCount: covered.length, covered: covered.slice(0, 3), endOfScroll
       });
+    }
+  };
+
+  const fixedCtaObstruction = [];
+  const inspectFixedCtas = () => {
+    const excluded = `${navigationSelector}, dialog, [role~=dialog], [role~=alertdialog], [popover]`;
+    const surfaces = new Map();
+    const opaque = ({ css }) => color(css.backgroundColor)?.[3] === 1 && css.backgroundClip === "border-box";
+    const rootOverflowY = style(scrollRoot).overflowY;
+    const overflowY = rootOverflowY === "visible" && document.body ? style(document.body).overflowY : rootOverflowY;
+    const rootMax = clipAxes(overflowY) ? 0 : Math.max(0, scrollRoot.scrollHeight - scrollRoot.clientHeight);
+    const lateralPageScroll = scrollRoot.scrollWidth - scrollRoot.clientWidth > geometryThreshold;
+    for (const entry of reviewElements) {
+      const { element, ancestors } = entry;
+      if (!(element === primaryElement || element.matches(buttonSelector + ", a[href], [role~=link]")) ||
+          !activeControl(entry) || !clippedVisibleBox(element) ||
+          ancestors.some(node => node.matches(excluded + ", [aria-hidden=true]"))) continue;
+      const layer = ancestors.find(node => style(node).position === "fixed");
+      if (!layer || navLayers.has(layer) || topHeaderLayers.has(layer) ||
+          ancestors.some(node => {
+            const css = style(node);
+            return transformed(css) || blockEffects(css) || /paint|layout|strict|content/.test(css.contain) ||
+              css.contentVisibility === "auto" || /transform|filter|perspective|contain/.test(css.willChange);
+          })) continue;
+      const layerEntry = reviewEntries.get(layer);
+      if (!layerEntry || layerEntry.rect.top < innerHeight / 2 || layerEntry.rect.height > innerHeight / 3) continue;
+      // A transparent wrapper only contributes the painted button or link.
+      const surface = opaque(layerEntry) ? layerEntry : opaque(entry) ? entry : null;
+      if (surface && (element === primaryElement || !surfaces.has(surface.element))) {
+        surfaces.set(surface.element, { surface, action: element });
+      }
+    }
+    for (const { surface, action } of surfaces.values()) {
+      if (fixedCtaObstruction.length === reviewLimit) return;
+      const { element, rect, css, ancestors } = surface;
+      const band = visibleLayoutBox(rect, ancestors.slice(1), viewportBox);
+      if (!overlaps(band)) continue;
+      const covered = [];
+      for (const entry of reviewElements) {
+        const { element: target, rect: targetRect, ancestors: lineage, fragments } = entry;
+        const control = activeControl(entry);
+        if (element.contains(target) || target.contains(element) || lineage.some(node => {
+          const css = style(node);
+          return isLayer(css) || transformed(css) || blockEffects(css) || node.matches("[aria-hidden=true], [inert]");
+        }) || (!control && (!fragments.length || lineage.slice(1).some(node => node.matches(controlsSelector))))) continue;
+
+        const scrollers = lineage.slice(1).filter(node => isScrollRegion(node, style(node)));
+        const region = scrollers[0] || scrollRoot;
+        // A single vertical scroll range has a predictable projection. Skip
+        // coupled scrollports, lateral scrolling, and intermediate clips.
+        if (scrollers.length > 1 || (region !== scrollRoot && rootMax > geometryThreshold) ||
+            lateralPageScroll ||
+            (region !== scrollRoot && region.scrollWidth - region.clientWidth > geometryThreshold) ||
+            lineage.slice(control ? 1 : 0).some(node => node !== scrollRoot && node !== document.body &&
+              node !== region && (clipAxes(style(node).overflowY) || clipAxes(style(node).overflowX)))) continue;
+        const port = region === scrollRoot ? viewportBox : visibleLayoutBox(clientBox(region),
+          reviewEntries.get(region)?.ancestors.slice(1) || [], viewportBox);
+        const maxScroll = region === scrollRoot ? rootMax : Math.max(0, region.scrollHeight - region.clientHeight);
+        const current = Math.max(0, Math.min(region.scrollTop, maxScroll));
+        let overlapHeight = 0;
+        let sawCurrent = false;
+        for (const box of control ? [targetRect] : fragments) {
+          const height = box.bottom - box.top;
+          const firstTop = Math.max(port.top, box.top - (maxScroll - current));
+          const lastTop = Math.min(port.bottom - height, box.top + current);
+          if (height > (port.bottom - port.top) / 2 || firstTop > lastTop + tolerance) continue;
+          // A rectangle between two obstructed endpoints has no clear resting
+          // position along that scroll axis.
+          const measure = top => {
+            const overlap = intersect({ left: Math.max(box.left, port.left), right: Math.min(box.right, port.right),
+              top, bottom: top + height }, band);
+            if (!overlaps(overlap)) return 0;
+            const x = horizontalCenter(overlap);
+            const y = verticalCenter(overlap);
+            const point = { left: x, right: x, top: y, bottom: y };
+            return element.contains(document.elementFromPoint(x, y)) &&
+              insideSurface(point, rect, cornerProperties.map(property => css[property])) ? overlap.bottom - overlap.top : 0;
+          };
+          const minimum = Math.min(measure(firstTop), measure(lastTop));
+          if (!minimum) continue;
+          overlapHeight = Math.max(overlapHeight, minimum);
+          sawCurrent ||= !!measure(box.top);
+        }
+        if (overlapHeight) covered.push({ selector: path(target), kind: control ? "control" : "text",
+          minimumOverlapHeight: round(overlapHeight), currentlyCovered: sawCurrent,
+          scrollRegionSelector: region === scrollRoot ? null : path(region) });
+      }
+      if (covered.length) fixedCtaObstruction.push({ selector: path(action), surfaceSelector: path(element),
+        bounds: bounds(rect), coveredCount: covered.length, covered: covered.slice(0, 3) });
     }
   };
 
@@ -2278,11 +2519,145 @@
     });
   };
 
+  const bannerActionOverflow = [];
+  const listMarkerAlignment = [];
+  const informationBannerSelector = "[role~=alert], [role~=status], [data-banner], .info-banner, .banner";
+  const bannerActionSelector = buttonSelector + ", a[href], [role~=link]";
+  const inspectBannerAction = ({ element, rect, ancestors }) => {
+    if (bannerActionOverflow.length === reviewLimit || !element.matches(bannerActionSelector)) return;
+    const banner = element.parentElement?.closest(informationBannerSelector);
+    const bannerEntry = banner && reviewEntries.get(banner);
+    if (!bannerEntry || banner.closest("[aria-hidden=true], [inert]") || !clippedVisibleBox(banner)) return;
+
+    const lineage = ancestors.slice(0, ancestors.indexOf(banner) + 1);
+    const inside = lineage.slice(0, -1);
+    const absolute = inside.filter(node => style(node).position === "absolute");
+    const anchor = absolute[0]?.offsetParent;
+    if (absolute.length > 1 || (absolute.length === 1 && (!anchor || !banner.contains(anchor))) ||
+        lineage.some(node => {
+          const css = style(node);
+          return (node !== banner && ["fixed", "sticky"].includes(css.position)) ||
+            transformed(css) || activeMenus.has(node) || node.matches(menuSelector + ", [popover]") ||
+            css.writingMode !== "horizontal-tb";
+        })) return;
+
+    for (const axis of ["x", "y"]) {
+      if (bannerActionOverflow.length === reviewLimit) return;
+      const overflow = node => axis === "x" ? style(node).overflowX : style(node).overflowY;
+      const barriers = lineage.slice(1).filter(node => {
+        const css = style(node);
+        return (!anchor || node.contains(anchor)) && css.display !== "contents" &&
+          css.display !== "inline" && node.clientWidth && node.clientHeight;
+      });
+      // Judge the action relative to the banner, independently of page scrolling.
+      if (barriers.some(node => verticalScroller(overflow(node)) &&
+        (axis === "x" ? node.scrollWidth - node.clientWidth : node.scrollHeight - node.clientHeight) > geometryThreshold)) continue;
+      let largest;
+      for (const node of barriers) {
+        const clipped = clipAxes(overflow(node));
+        // An intentionally overhanging absolute action can still be usable.
+        if (!clipped && (node !== banner || anchor)) continue;
+        const box = clipped ? clientBox(node) : bannerEntry.rect;
+        const start = axis === "x" ? box.left - rect.left : box.top - rect.top;
+        const end = axis === "x" ? rect.right - box.right : rect.bottom - box.bottom;
+        const excess = Math.max(start, end);
+        if (excess > geometryThreshold && (!largest || (clipped && !largest.clipped) ||
+            (clipped === largest.clipped && excess > largest.excess))) {
+          largest = { node, excess, clipped, edge: start >= end ? (axis === "x" ? "left" : "top") :
+            (axis === "x" ? "right" : "bottom") };
+        }
+      }
+      if (largest) bannerActionOverflow.push({
+        selector: path(banner), actionSelector: path(element), boundarySelector: path(largest.node),
+        axis, edge: largest.edge, excess: round(largest.excess), clipped: largest.clipped
+      });
+    }
+  };
+
+  const listSelector = "ul, ol, [role~=list]";
+  const listItemSelector = "li, [role~=listitem]";
+  const explicitMarkerSelector = "[data-list-marker], .list-marker, .bullet";
+  const markerEntry = ({ element }) => element.matches(explicitMarkerSelector) ||
+    (element.matches('[aria-hidden="true"]') && (element.matches("svg, img") ||
+      (element.childNodes.length === 1 && element.firstChild.nodeType === Node.TEXT_NODE &&
+        /^[•◦▪▫‣–—●○✓✔]$/u.test(element.firstChild.nodeValue.trim()))));
+  const inspectListMarker = ({ element, css, ancestors }) => {
+    if (listMarkerAlignment.length === reviewLimit || !element.matches(listItemSelector) ||
+        css.writingMode !== "horizontal-tb" || incompleteSubtree.has(element) ||
+        ancestors.some(node => transformed(style(node))) || !clippedVisibleBox(element)) return;
+    const list = element.parentElement?.closest(listSelector);
+    if (!list || !reviewEntries.has(list) || element.closest("[aria-hidden=true], [inert]")) return;
+    // Browser-generated list markers and pseudo-elements do not have a range box.
+    if (css.display === "list-item" && (css.listStyleType !== "none" || css.listStyleImage !== "none")) return;
+    const children = reviewChildren.get(element) || [];
+    const markers = children.filter(markerEntry);
+    if (markers.length !== 1 || children.length > 16) return;
+    const { element: marker, rect: markerRect } = markers[0];
+    if (!clippedVisibleBox(marker) || markerRect.width < 2 || markerRect.height < 2 ||
+        markerRect.width > 28 || markerRect.height > 28) return;
+
+    const item = reviewEntries.get(element);
+    const pending = [[item, 0]];
+    const fragments = [];
+    let inspected = 0;
+    while (pending.length && inspected++ < 24) {
+      const [entry, depth] = pending.shift();
+      const children = (reviewChildren.get(entry.element) || []).filter(child => child.element !== marker);
+      if (children.length + pending.length > 24 ||
+          (depth > 0 && (entry.element.matches(listSelector + "," + listItemSelector) || isLayer(entry.css)))) return;
+      for (const part of entry.fragments) {
+        const visible = visibleLayoutBox(part, entry.ancestors, viewportBox);
+        if (visible.right - visible.left < part.width - tolerance ||
+            visible.bottom - visible.top < part.height - tolerance) return;
+        fragments.push(part);
+        if (fragments.length > 20) return;
+      }
+      // Separate content blocks can legitimately have their own indentation.
+      const blocks = children.filter(child => child.css.display !== "contents" && !child.css.display.startsWith("inline"));
+      if (blocks.length > 1 || (blocks.length === 1 && (entry.fragments.length || children.length !== 1))) return;
+      pending.push(...children.map(child => [child, depth + 1]));
+    }
+    if (pending.length || fragments.length < 2) return;
+
+    const lines = [];
+    for (const part of fragments.sort((first, second) => verticalCenter(first) - verticalCenter(second))) {
+      const line = lines[lines.length - 1];
+      if (line && Math.abs(verticalCenter(line) - verticalCenter(part)) <= Math.max(3, part.height * 0.25)) {
+        lines[lines.length - 1] = edgesOf([line, part]);
+      } else {
+        lines.push(part);
+      }
+    }
+    if (lines.length < 2 || lines.length > 10) return;
+    const first = lines[0];
+    const lineHeight = first.bottom - first.top;
+    if (lines.some((line, index) => index > 0 && line.top < lines[index - 1].bottom - lineHeight * 0.2)) return;
+    const rtl = css.direction === "rtl";
+    const start = rect => rtl ? -rect.right : rect.left;
+    const markerEnd = rtl ? -markerRect.left : markerRect.right;
+    const gap = start(first) - markerEnd;
+    if (gap < -tolerance || gap > 32) return;
+
+    const markerCenterOffset = verticalCenter(markerRect) - verticalCenter(first);
+    // Require a meaningful movement toward the marker, so intentional deeper
+    // indentation in the body of the item does not become a signal.
+    const largestIndentLoss = Math.max(0, ...lines.slice(1).map(line => start(first) - start(line)));
+    const markerMisaligned = Math.abs(markerCenterOffset) > Math.max(5, lineHeight * 0.35);
+    const indentMisaligned = largestIndentLoss > Math.max(5, lineHeight * 0.3);
+    if (markerMisaligned || indentMisaligned) listMarkerAlignment.push({
+      selector: path(element), listSelector: path(list), markerSelector: path(marker),
+      lineCount: lines.length, markerCenterOffset: round(markerCenterOffset),
+      largestIndentLoss: round(largestIndentLoss), markerMisaligned, indentMisaligned
+    });
+  };
+
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
     inspectComponentOverflow(entry);
+    inspectBannerAction(entry);
+    inspectListMarker(entry);
     inspectAvatar(entry);
     inspectModalHeader(entry);
     inspectSheetHeader(entry);
@@ -2296,6 +2671,7 @@
     const paint = inspectSeparation(entry);
     if (paint) separation.set(element, paint);
   }
+  inspectFixedCtas();
   componentOverflow.push(...localComponents.values());
   for (const [key, node] of clippedComponentNodes) {
     const overflow = localComponents.get(key);
@@ -2359,7 +2735,8 @@
       floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction,
       iconToLineHeightMismatch, mobileMenuAlignment, calendarHeaderVisibility,
       avatarTextProportion, modalHeaderCollision, fixedSizeContentOverflow, cornerActionDrift,
-      sheetHeaderVisibility, selectedOptionVisibility
+      sheetHeaderVisibility, selectedOptionVisibility, bannerActionOverflow, listMarkerAlignment,
+      buttonLabelOverflow, fixedCtaObstruction, decorativeUnderlineMismatch
     },
     ...(compareCorners && { cornerSamples }),
     ...primary,

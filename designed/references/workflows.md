@@ -27,8 +27,9 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 - **When** — An action or ongoing condition needs a notification.
 - **Avoid** — A disappearing error that blocks progress, multiple alerts for one event or a toast over the next control.
 - **Do** — Place actionable failures beside the affected item. Keep service-wide conditions visible while relevant. Reserve a toast for a brief, nonblocking outcome. Announce it without moving focus, pause dismissal on hover or focus and group bursts. Keep critical actions available after the toast leaves.
+  - **Adaptive banners** — Let a banner's title and message wrap. Keep its named actions within the banner and preserve their reading order. When message and actions cannot share a row, put the actions below the message and retain a reachable close or dismiss control when supported.
   - **Toast stack** — A compact stack can show the latest notice and a count. Use a labeled control to expand it and collapse it. Keep earlier notices reachable while relevant. If more notices arrive during expansion or reading, hold the current notice and its actions in position. Keep the expanded surface clear of the next task control.
-- **Verify** — Trigger several updates while typing and while using a screen reader. Check reading time, focus, reachability and recovery after dismissal. Send another burst while a stack is expanding and again while an earlier notice has focus. Check that new notices are accounted for and the user can finish reading or acting on the current one.
+- **Verify** — Trigger several updates while typing and while using a screen reader. Check reading time, focus, reachability and recovery after dismissal. Test banners with long copy and action labels at the smallest supported width and with enlarged text. Confirm each action stays visible and reachable after reflow. Send another burst while a stack is expanding and again while an earlier notice has focus. Check that new notices are accounted for and the user can finish reading or acting on the current one.
 
 ### FEEDBACK-02 — Reconcile an optimistic change
 

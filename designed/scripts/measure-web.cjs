@@ -6,6 +6,8 @@ const { createRequire } = require('node:module')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { exploreStates } = require('./explore-web-states.cjs')
+const { captureDisclosureSiblings, collectGridSamples, compareGridSamples } = require('./flow-geometry.cjs')
+const { collectTextContrast, compareThemeContrast, contrastRegressions } = require('./text-contrast.cjs')
 const { measureCarouselContrast, measureVideoContrast } = require('./carousel-contrast.cjs')
 
 const DEFAULT_SIZES = '320x640,768x1024,1280x800'
@@ -127,6 +129,7 @@ function parse(args) {
     input, sizes, schemes: scheme === 'both' ? ['light', 'dark'] : [scheme],
     probeOptions: { selector: options.selector, minTarget, limit, primarySelector },
     compareWith, explore, hoverSelector,
+    compareAcrossWidths: new Set(sizes.map(({ width }) => width)).size > 1,
     waitFor: options['wait-for'],
     executablePath: options.executable && path.resolve(options.executable),
   }
@@ -291,11 +294,23 @@ async function measure(browser, source, options, viewport, scheme, expression, e
         if (page.url() !== source.url) throw new Error('The fixture document changed')
         return evidence
       })
+      result.reviewSignals.disclosureSiblingDisplacement = result.stateExploration.disclosureSiblingDisplacement
+      delete result.stateExploration.disclosureSiblingDisplacement
+    }
+    if (result.reviewSignals && options.compareAcrossWidths) {
+      result.responsiveGridSamples = await withDeadline(
+        page.evaluate(collectGridSamples, options.probeOptions), MEASUREMENT_TIMEOUT).catch(() => null)
+    }
+    if (result.reviewSignals && options.schemes.length === 2) {
+      result.themeContrastSamples = await withDeadline(
+        page.evaluate(collectTextContrast, options.probeOptions), MEASUREMENT_TIMEOUT).catch(() => null)
     }
     if (result.reviewSignals && options.hoverSelector) {
-      result.reviewSignals.hoverTargetDrift = await withDeadline(
-        measureHoverTarget(page, options.hoverSelector, options.probeOptions.selector), MEASUREMENT_TIMEOUT)
-        .catch(() => [{ status: 'unverified', reason: 'hover-measurement-unavailable' }])
+      const hover = await withDeadline(
+        measureHoverTarget(page, options.hoverSelector, options.probeOptions), MEASUREMENT_TIMEOUT)
+        .catch(() => ({ drift: [unverified('hover-measurement-unavailable')], contrast: [] }))
+      result.reviewSignals.hoverTargetDrift = hover.drift
+      result.reviewSignals.siblingHoverContrastLoss = hover.contrast
     }
     return {
       ...result,
@@ -397,22 +412,38 @@ function hoverGeometry({ selector, scope, pointer }) {
   }
 }
 
-async function measureHoverTarget(page, selector, scope) {
+async function measureHoverTarget(page, selector, probeOptions) {
+  const scope = probeOptions.selector
+  const contrast = new Map()
+  const result = drift => ({ drift, contrast: [...contrast.values()] })
   const initial = await page.evaluate(hoverGeometry, { selector, scope })
-  if (initial.reason || !initial.neutralPoint) return [unverified(initial.reason || 'no-neutral-pointer-position')]
+  if (initial.reason || !initial.neutralPoint) return result([unverified(initial.reason || 'no-neutral-pointer-position')])
   await page.mouse.move(initial.neutralPoint.x, initial.neutralPoint.y)
   await delay(80)
   const before = await page.evaluate(hoverGeometry, { selector, scope })
-  if (before.reason || before.hovered) return [unverified(before.reason || 'hover-baseline-unavailable')]
+  if (before.reason || before.hovered) return result([unverified(before.reason || 'hover-baseline-unavailable')])
+  const contrastOptions = { ...probeOptions, hoverTarget: before.selector }
+  const baseline = await page.evaluate(collectTextContrast, { ...contrastOptions, baseline: true })
   await page.mouse.move(before.center.x, before.center.y)
   const samples = []
   for (const interval of [0, 32, 64, 96, 160, 240]) {
     if (interval) await delay(interval)
-    samples.push(await page.evaluate(hoverGeometry, { selector, scope, pointer: before.center }))
+    const sample = await page.evaluate(hoverGeometry, { selector, scope, pointer: before.center })
+    samples.push(sample)
+    if (baseline.length && sample.hovered && sample.selector === before.selector &&
+        JSON.stringify(sample.scroll) === JSON.stringify(before.scroll)) {
+      const changed = await page.evaluate(collectTextContrast, contrastOptions)
+      for (const item of contrastRegressions(baseline, changed)) {
+        const previous = contrast.get(item.selector)
+        if ((!previous && contrast.size < 25) || (previous && previous.afterRatio > item.afterRatio)) {
+          contrast.set(item.selector, item)
+        }
+      }
+    }
   }
   const observed = samples.filter(sample => !sample.reason && sample.selector === before.selector &&
     JSON.stringify(sample.scroll) === JSON.stringify(before.scroll))
-  if (!observed.length) return [unverified('hover-state-not-comparable')]
+  if (!observed.length) return result([unverified('hover-state-not-comparable')])
   let largest
   for (const { box } of observed) {
     const delta = displacement(before.box, box)
@@ -422,13 +453,13 @@ async function measureHoverTarget(page, selector, scope) {
     if (!largest || largest.change < change) largest = { box, delta, width, height, change }
   }
   const pointerMiss = observed.some(sample => sample.hits === false)
-  if (!pointerMiss && !observed.some(sample => sample.hovered)) return [unverified('hover-state-not-observed')]
-  if (!pointerMiss && largest.change <= PRIMARY_ACTION_TOLERANCE) return []
-  return [{
+  if (!pointerMiss && !observed.some(sample => sample.hovered)) return result([unverified('hover-state-not-observed')])
+  if (!pointerMiss && largest.change <= PRIMARY_ACTION_TOLERANCE) return result([])
+  return result([{
     selector: before.selector, status: 'shifted', before: before.box, after: largest.box, pointerMiss,
     tolerance: PRIMARY_ACTION_TOLERANCE,
     delta: { ...largest.delta, width: largest.width, height: largest.height },
-  }]
+  }])
 }
 
 function compareButtonNeighbors(initial, comparison) {
@@ -515,10 +546,10 @@ async function main() {
   const expression = probeOptions => `(${probe.trim()})(${JSON.stringify(probeOptions)})`
   const initialExpression = expression({
     ...options.probeOptions, compareNeighbors: Boolean(comparison),
-    compareCorners: new Set(options.sizes.map(({ width }) => width)).size > 1,
+    compareCorners: options.compareAcrossWidths,
   })
   const explorationExpression = options.explore &&
-    `(${exploreStates})(${probe.trim()}, ${JSON.stringify(options.probeOptions)})`
+    `(${exploreStates})(${probe.trim()}, ${JSON.stringify(options.probeOptions)}, ${captureDisclosureSiblings})`
   const comparisonExpression = comparison && expression({
     primaryOnly: true, compareNeighbors: true, primarySelector: options.probeOptions.primarySelector,
   })
@@ -550,6 +581,8 @@ async function main() {
     await browser.close()
   }
   compareCornerActions(runs, options.schemes)
+  compareGridSamples(runs)
+  if (options.schemes.length === 2) compareThemeContrast(runs)
   process.stdout.write(`${JSON.stringify({ runs }, null, 2)}\n`)
 }
 

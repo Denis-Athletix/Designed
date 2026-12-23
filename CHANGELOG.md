@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Extend component checks for content swaps, long labels, changing grid columns, text decorations, image crops, translucent surfaces, and fixed actions above the keyboard.
+- Check touch alternatives, disclosure reflow, loading feedback, expansion continuity, variant choices, and instance overrides.
+- Review page structure against visitor questions and evidence for persuasive claims. Strengthen Anti-Slop checks for glass effects, decorative underlines, formulaic sections, and distracting motion.
+- Add web measurements for button label overflow, broken responsive grids, fixed actions covering content, unexpected disclosure shifts, and underline widths.
+
+- Extend Anti-Slop and screen guidance for meaningful product demonstrations, relevant charts, concrete product copy, and typography that supports product identity.
+- Expand rules for scannable lists, adaptive banners, readable hover states, shared component structure, localized dynamic content, contrast pairs, and component specifications.
+- Extend UX Research guidance for interview bias, grouping observations into themes, and permanent, temporary, and situational access needs.
+- Add web signals for sibling hover contrast loss, banner action overflow, contrast regressions across light and dark themes, and custom list marker alignment.
+
 - Extend existing rules for reopening panels, long sheets, selected options, conditional actions, numeric keypads, swipe navigation, onboarding actions and video, keyboard carousels, image magnification, hover targets, responsive component documentation, component properties, and interactive handoff.
 - Strengthen Anti-Slop checks for animated gradients and headlines, intrusive hover effects, and loading motion that misrepresents progress.
 - Add web signals for sheet header visibility, selected option visibility, onboarding action drift, video overlay contrast, and hover target drift.

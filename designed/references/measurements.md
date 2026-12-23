@@ -31,6 +31,14 @@ Compare rendered rectangles and computed styles for spacing, wrapping, overflow,
 - **SURFACE-01** — Inspect `reviewSignals.nestedRadii` when directly nested surfaces should read as one group. For visible, painted parent and child surfaces, the probe checks corners with equal adjacent insets within measurement tolerance. It flags an inner radius more than 2 CSS pixels from the expected radius after subtracting the inset. It skips unsupported radii such as percentages and elliptical corners, transformed surfaces, and pill shapes. Confirm the intended relationship and the rendered corner before proposing a change.
 - **SCREEN-03** — Inspect `reviewSignals.headingWrap` for headings whose last line contains one word of 1–5 graphemes after a line with multiple words. The probe skips explicit HTML breaks such as `<br>` and `<wbr>`. Check fit and meaningful breaks at the rendered width before proposing a change.
 
+### Content changes and responsive layout
+
+- **BUTTON-02** — Inspect `reviewSignals.buttonLabelOverflow` with the longest supported action names. Compare the visible label with the intended action. Check wrapped text, icons and busy states separately.
+- **UX-10** — Inspect `reviewSignals.fixedCtaObstruction` near the end of the scroll path. The probe estimates persistent coverage by opaque fixed actions in the lower half of the viewport, with at most one scrolling container. Confirm whether users can bring the covered item fully into view. Check translucent overlays separately. Repeat on a device with the keyboard open. A resized browser alone cannot verify keyboard clearance.
+- **SCREEN-02** — Inspect `reviewSignals.decorativeUnderlineMismatch` when a painted line should follow the label. The probe compares one line of text with an adjacent strip, border or generated line. Change the label length before recommending a fix. Preserve deliberate short accents and check native text decorations visually.
+- **SYSTEM-03** — Compare at least two distinct widths with `--sizes` and inspect `reviewSignals.responsiveGridBreaks` within the same color scheme. The runner compares each matching grid with the nearest sampled width where it fit. Inspect direct items that extend horizontally beyond the grid or overlap another automatically placed item by more than 4 CSS pixels. Review scrollable grids and intentional overlays separately. A change in column count alone is expected.
+- **UX-12** — Inspect `reviewSignals.disclosureSiblingDisplacement` with `--explore-states` on a trusted local fixture. In simple block layouts, the runner allows following siblings to move down by the height gained by the disclosure. It reports additional horizontal or vertical movement above 2 CSS pixels. Verify custom accordions and animated cards separately.
+
 ### Selected tabs and calendar dates
 
 - **TAB-01** — Read `reviewSignals.tabPanelMismatches` for a mismatch between the selected tab and the displayed panel. The probe needs one selected tab, one displayed panel, and distinct in-scope panels linked by `aria-controls` or reverse `aria-labelledby`. Ambiguous selection, links, or visibility produce `unverified` with a reason. Verify the rendered selection and repeat the activation step using the authorized interface.
@@ -84,6 +92,18 @@ Read `reviewSignals.scrollRegions` for internal regions with vertical overflow t
 - **GALLERY-01** — Read `reviewSignals.carouselIndicatorMismatch` when a recognized carousel with explicitly linked slide indicators exposes a current selection that differs from the dominant visible slide. Wait for the carousel to settle before interpreting the sample. Check swipes and reversals in the running interface when geometry has no clear leading slide or the control uses custom markup.
 
 Read `truncated` and check the scope before drawing conclusions. Each signal reports up to 25 candidates where applicable. The fixed navigation estimate assumes stable geometry and layer order. Verify virtualized lists, scrolling transitions, and keyboard focus in the running interface.
+
+### Lists and banners
+
+- **FEEDBACK-01** — Read `reviewSignals.bannerActionOverflow` for an action that extends beyond a recognized inline banner or clips against an internal boundary. Check which portion stays visible and reachable. Sample long messages and action labels before and after reflow and verify that any relocated action remains grouped with the message. The signal excludes intentional scrolling regions and out-of-flow overlays.
+- **SCREEN-02** — Read `reviewSignals.listMarkerAlignment` for an offset between a rendered custom marker and wrapped list text. Inspect the marker relative to the first line and check the alignment of continuation lines. Compare list items at narrow widths and with enlarged text. Native and CSS-generated markers require rendered inspection when their boxes cannot be measured.
+
+### Contrast across themes and hover
+
+- **SCREEN-04 and SYSTEM-01** — Use `--scheme both` to sample `reviewSignals.themeContrastRegression` at the same viewport in light and dark contexts. Review equivalent text that meets its contrast threshold in one theme and falls below it in the other. Check the actual rendered themes, because a site may use its own theme setting. Verify focus, status indicators, and additional themes or states separately.
+- **HOVER-01 and SCREEN-04** — Read `reviewSignals.siblingHoverContrastLoss` when running `--hover-selector` on a trusted local fixture. Inspect text in neighboring items that meets its contrast threshold before hover and falls below it during hover, including when a common container dims surrounding items. Confirm that required text and actions stay readable and usable across the whole interaction. Repeat for other relevant targets, themes, and keyboard focus states.
+
+These contrast signals sample supported text on solid or compositable backgrounds and report structural selectors and ratios. Verify ambiguous pairs, gradients, images, and additional color pairs in the rendered view. Keep the component's role, state, size, and backdrop with each contrast result.
 
 ### State changes, overlays, and target stability
 
