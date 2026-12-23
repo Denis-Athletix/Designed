@@ -76,7 +76,7 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed consistency` | Comparable controls and patterns across screens |
 | `designed verify` | Read-only rechecks by original finding number |
 
-The [skill](designed/SKILL.md) draws on 141 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, component variants, and adaptation to container width. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+The [skill](designed/SKILL.md) draws on 148 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, component variants, and adaptation to container width. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
 
 ## Optional measurements
 

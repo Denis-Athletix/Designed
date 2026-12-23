@@ -14,6 +14,10 @@
 - Require Platform Detection and a coverage summary for every audit, focused review, and verification. Check native targets in their app runtime and report unverified layers and conditions.
 - Expand dashboard checks for the reader's decision, comparable periods, and reconciliation across totals, charts, and detail records.
 - Check that a finished upload batch shows final counts and gives each failed file a recovery action suited to its cause.
+- Add a Media & Playback rulebook for retained playback state, independent audio previews, live transcripts, and image magnification. Extend gallery checks for pausing and resuming rotation.
+- Cover marker collisions and map and list selection, linked numeric values, expanding action groups, segmented controls, and calendar accuracy. Extend rules for responsive grids, recoverable truncated text, animated controls, collapsing headers, tab transitions, and continuity between expanded and collapsed views.
+- Check that loading animation and AI processing reflect observed work, and that interruption exposes partial results and available recovery.
+- Add web measurement candidates for rendered text truncation, sticky header overlap, and overlapping map markers. Also flag card dimensions within grids, explicit tab and panel mismatches, and impossible calendar dates in machine-readable values. Confirm each candidate against the rendered interface and the task.
 
 ## 0.1.0 — 2026-12-22
 

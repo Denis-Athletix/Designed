@@ -32,6 +32,8 @@ Use [Components](references/rules.md) for interface patterns such as forms, navi
 
 Use [Design Systems](references/design-systems.md) to check shared token roles and themes, component variant coverage, and adaptive behavior in different containers. Apply it when these decisions affect the requested review.
 
+Use [Media & Playback](references/media.md) for audio and video playback, previews, live transcripts, and image magnification. Follow GALLERY-01 for item selection and carousel rotation.
+
 For motion within scope, start with [SCREEN-08](references/screen.md#screen-08--motion-and-continuity) and check reduced motion. Use HOVER-01, SWIPE-01, or DRAG-01 for gestures and hover, GALLERY-01 for carousels, FEEDBACK-01 for notifications, and UX-05 for confirmed success.
 
 ## Establish product context

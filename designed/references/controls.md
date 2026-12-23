@@ -7,7 +7,8 @@
 - **When** — Tabs switch among related panels in the same view.
 - **Avoid** — Wrapping a tab strip where the selected indicator becomes ambiguous, hiding more tabs with no overflow cue, or running a slow request every time an arrow key moves focus.
 - **Do** — Keep the active tab in view and distinguish selection from keyboard focus. Allow horizontal scrolling with a visible overflow cue, or provide a labeled compact selector when the strip no longer fits. Keep one tab in the tab order. Support arrow keys within the strip, Home and End to reach its ends, and Tab to leave the group. If panel activation is slow, use Enter or Space to activate the focused tab. Keep surrounding controls stable while the panel loads.
-- **Verify** — Open the last tab on a narrow screen with long labels. Traverse the strip by keyboard, activate a slow panel, and check that the tab name, selected state, and visible panel agree.
+  - **Indicator and panel transitions** — When a transition helps users follow the switch, coordinate the indicator and panel from the same selected tab. Show the selected panel's loading state when its content is pending. Keep outgoing content out of focus and hide it from assistive technology once inactive. Resolve rapid switches to the latest selection. Apply SCREEN-08 for reduced motion and interruption.
+- **Verify** — Open the last tab on a narrow screen with long labels. Traverse the strip by keyboard, activate a slow panel, and quickly switch again. Check that the visible indicator, keyboard focus, exposed selection, and displayed panel reflect their intended states during and after the change. Repeat with reduced motion.
 
 ### PAGE-01 — Position, loading, and return
 
@@ -45,6 +46,13 @@
 - **Avoid** — Clipping the menu, listing unrelated actions together, or requiring right-click for a necessary action.
 - **Do** — Place actions near the target and reposition the menu within the available bounds. Group related actions and distinguish risky ones. Supply an accessible trigger for keyboard and touch. For nested menus, keep the submenu open while the pointer moves diagonally toward it. Support arrow keys and appropriate typeahead. Close the innermost submenu on Escape and restore focus to its parent.
 - **Verify** — Open near each edge. Reach the same action by touch, keyboard and pointer. Move diagonally into a submenu and dismiss each level by keyboard.
+
+### GROUP-01 — Expanding a group of actions
+
+- **When** — A collapsed toolbar or action group reveals additional controls in place or in a temporary overlay.
+- **Avoid** — Revealing actions only on hover, covering a required control or focused item, or losing focus when an open group collapses.
+- **Do** — Use a named trigger and expose its expanded state. Keep the trigger available to collapse the group. For inline expansion, keep new actions in the expected reading and keyboard order. For a temporary overlay, keep the panel and its actions within the usable viewport. Provide Escape and safe outside dismissal where appropriate. Restore focus to the trigger or its logical replacement when focus would otherwise be lost. Keep background controls reachable for nonmodal groups. Use DIALOG-01 for blocking overlays and MENU-01 for menu behavior.
+- **Verify** — Open at constrained sizes, traverse the actions with keyboard, and activate an intended action by touch. Close using the trigger and each supported dismissal path. Check focus, neighboring controls, and behavior when a second overlay opens. If it animates, repeat with reduced motion.
 
 ### TOOLTIP-01 — Optional help that stays readable
 

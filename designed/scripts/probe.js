@@ -968,7 +968,297 @@
   };
 
 
+  const truncatedText = [];
+  const topHeaderObstruction = [];
+  const mapMarkerOverlap = [];
+  const cardDimensionOutliers = [];
+  const visibleLayoutBox = (box, ancestors, viewport) => {
+    const result = intersect(box, viewport);
+    for (const node of ancestors) {
+      const css = style(node);
+      if (node === scrollRoot || node === document.body || css.display === "contents" || css.display === "inline" ||
+          css.overflowX === "visible" && css.overflowY === "visible") continue;
+      const clip = clientBox(node);
+      if (css.overflowX !== "visible") {
+        result.left = Math.max(result.left, clip.left);
+        result.right = Math.min(result.right, clip.right);
+      }
+      if (css.overflowY !== "visible") {
+        result.top = Math.max(result.top, clip.top);
+        result.bottom = Math.min(result.bottom, clip.bottom);
+      }
+    }
+    return result;
+  };
+
+  const normalizeLayoutText = value => value?.replace(/\s+/gu, " ").trim();
+  const boundedText = (element, inspectedOnly = false) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let content = "";
+    let count = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (++count > 80 || node.length > 2_000) return null;
+      if (inspectedOnly && !reviewEntries.get(node.parentElement)?.fragments.length) continue;
+      if (!inspectedOnly && node.parentElement.closest("script, style, template, noscript")) continue;
+      content += node.data;
+      if (content.length > 2_000) return null;
+      if (!whitespace.test(node.data)) nodes.push(node);
+    }
+    return { nodes, value: normalizeLayoutText(content) };
+  };
+  const hasFullTextRecovery = (element, ancestors, value) => {
+    const title = ancestors.find(node => node.hasAttribute("title"))?.getAttribute("title");
+    if (title?.length <= 2_000 && normalizeLayoutText(title) === value) return true;
+    const matchesValue = target => target && !target.matches("script, style, template, noscript") &&
+      boundedText(target)?.value === value;
+    // Evidence of a purpose-built disclosure or tooltip. A generic link or an
+    // accessible name alone does not establish that users can reveal the text.
+    for (const node of ancestors.slice(0, 3)) {
+      if (node.matches("summary") && node.parentElement instanceof HTMLDetailsElement) {
+        const children = node.parentElement.children;
+        for (let index = 0; index < Math.min(children.length, 12); index++) {
+          if (children[index] !== node && matchesValue(children[index])) return true;
+        }
+      }
+      const peers = reviewChildren.get(node.parentElement) || [];
+      const triggers = [reviewEntries.get(node), ...peers.slice(0, 12)].filter(Boolean);
+      for (const trigger of triggers) {
+        if (!activeControl(trigger) && !trigger.element.matches("[tabindex]") && trigger.element !== element) continue;
+        for (const attribute of ["aria-describedby", "aria-controls"]) {
+          if (attribute === "aria-describedby" && trigger.element !== node) continue;
+          const references = trigger.element.getAttribute(attribute);
+          if (!references || references.length > 512) continue;
+          for (const id of references.trim().split(/\s+/).slice(0, 4)) {
+            const target = document.getElementById(id);
+            if (target === element || target?.contains(element)) continue;
+            if (attribute === "aria-describedby" && !target?.matches("[role~=tooltip]")) continue;
+            if (matchesValue(target)) return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+  const inspectTruncatedText = ({ element, css, rect, ancestors }, viewport) => {
+    if (truncatedText.length === reviewLimit || incompleteSubtree.has(element) ||
+        css.writingMode !== "horizontal-tb") return;
+    const ellipsis = /\bellipsis\b/.test(css.textOverflow) && clipAxes(css.overflowX) &&
+      /^(block|flow-root|inline-block|list-item|table-cell)$/.test(css.display);
+    const clamp = parseInt(css.lineClamp, 10) ||
+      (/^(flow-root|inline-block|-webkit-(inline-)?box)$/.test(css.display) && css.webkitBoxOrient === "vertical"
+        ? parseInt(css.webkitLineClamp, 10) : 0);
+    const excessX = ellipsis ? element.scrollWidth - element.clientWidth : 0;
+    const excessY = clamp > 0 && clipAxes(css.overflowY) ? element.scrollHeight - element.clientHeight : 0;
+    if (Math.max(excessX, excessY) <= geometryThreshold ||
+        ancestors.some(node => transformed(style(node))) ||
+        !overlaps(visibleLayoutBox(rect, ancestors.slice(1), viewport))) return;
+    const content = boundedText(element, true);
+    if (!content?.value) return;
+    const boundary = clientBox(element, rect);
+    let beyondInlineEdge = false;
+    let beyondClamp = false;
+    for (const node of content.nodes) {
+      for (let parent = node.parentElement; parent !== element; parent = parent.parentElement) {
+        const childStyle = style(parent);
+        if (!["inline", "contents"].includes(childStyle.display) || childStyle.position !== "static" ||
+            childStyle.writingMode !== css.writingMode || transformed(childStyle)) return;
+      }
+      range.selectNodeContents(node);
+      for (const box of range.getClientRects()) {
+        if (!box.width || !box.height) continue;
+        beyondInlineEdge ||= Math.max(boundary.left - box.left, box.right - boundary.right) > geometryThreshold;
+        beyondClamp ||= box.top >= boundary.bottom - tolerance && box.bottom > boundary.bottom + geometryThreshold;
+      }
+    }
+    const lineClamped = excessY > geometryThreshold && beyondClamp;
+    if ((!lineClamped && !(excessX > geometryThreshold && beyondInlineEdge)) ||
+        hasFullTextRecovery(element, ancestors, content.value)) return;
+    truncatedText.push({
+      selector: path(element), kind: lineClamped ? "line-clamp" : "ellipsis",
+      excess: round(lineClamped ? excessY : excessX),
+      ...(lineClamped ? { lineLimit: clamp } : {})
+    });
+  };
+
+  const headerSelector = "header, [role~=banner], " + navigationSelector;
+  const topHeaderLayers = new Set();
+  const focusTarget = document.activeElement;
+  const fragmentTarget = document.querySelector(":target");
+  const scrollAncestor = ancestors => ancestors.find(node =>
+    node !== document.body && /^(auto|scroll|hidden)$/.test(style(node).overflowY)) || scrollRoot;
+  const inspectTopHeader = ({ element, ancestors }, viewport) => {
+    if (topHeaderLayers.size === reviewLimit || !element.matches(headerSelector)) return;
+    const layerIndex = ancestors.findIndex(node => ["fixed", "sticky"].includes(style(node).position));
+    if (layerIndex < 0) return;
+    const layer = ancestors[layerIndex];
+    const outer = ancestors.slice(layerIndex + 1);
+    const layerCss = style(layer);
+    const region = layerCss.position === "fixed" ? scrollRoot : scrollAncestor(outer);
+    const regionBox = region === scrollRoot ? viewport : clientBox(region);
+    const rect = layer.getBoundingClientRect();
+    if (topHeaderLayers.has(layer) || [layer, ...outer].some(node => transformed(style(node)) || blockEffects(style(node))) ||
+        ![layer, element].some(node => color(style(node).backgroundColor)?.[3] === 1) ||
+        Math.abs(rect.top - regionBox.top - (parseFloat(layerCss.top) || 0)) > geometryThreshold ||
+        rect.top > regionBox.top + 8 || rect.height > (regionBox.bottom - regionBox.top) / 2 ||
+        rect.width < (regionBox.right - regionBox.left) * 0.6) return;
+    const band = visibleLayoutBox(rect, outer, viewport);
+    if (!overlaps(band)) return;
+    topHeaderLayers.add(layer);
+    const covered = [];
+    let coveredCount = 0;
+    let focusedCount = 0;
+    for (const subject of reviewElements) {
+      const { element: target, rect: targetRect, ancestors: lineage, fragments } = subject;
+      const focused = target === focusTarget;
+      const atFragment = fragmentTarget && lineage.includes(fragmentTarget);
+      const control = activeControl(subject) || focused;
+      if (layer.contains(target) || target.contains(layer) ||
+          lineage.some(node => ["fixed", "sticky"].includes(style(node).position) || transformed(style(node))) ||
+          (!control && (!fragments.length || lineage.slice(1).some(node => {
+            const parent = reviewEntries.get(node);
+            return parent && activeControl(parent);
+          })))) continue;
+      const targetRegion = scrollAncestor(lineage.slice(1));
+      if ((region !== scrollRoot && targetRegion !== region) ||
+          (!focused && !atFragment &&
+            (region.scrollTop > geometryThreshold || targetRegion.scrollTop > geometryThreshold))) continue;
+      let overlapHeight = 0;
+      for (const box of control ? [targetRect] : fragments) {
+        const overlap = intersect(visibleLayoutBox(box, control ? lineage.slice(1) : lineage, viewport), band);
+        if (!overlaps(overlap)) continue;
+        const hit = document.elementFromPoint(horizontalCenter(overlap), verticalCenter(overlap));
+        for (let node = hit; node && layer.contains(node); node = node.parentElement) {
+          const css = style(node);
+          if (color(css.backgroundColor)?.[3] !== 1 || css.backgroundClip !== "border-box" ||
+              blockEffects(css)) continue;
+          overlapHeight = Math.max(overlapHeight, overlap.bottom - overlap.top);
+          break;
+        }
+      }
+      if (!overlapHeight) continue;
+      coveredCount++;
+      if (focused) focusedCount++;
+      // Keep an obscured focused target in the sample, even after three text fragments.
+      const sample = { selector: path(target), kind: control ? "control" : "text",
+        overlapHeight: round(overlapHeight), focused };
+      if (focused) covered.unshift(sample);
+      else if (covered.length < 3) covered.push(sample);
+    }
+    if (coveredCount) topHeaderObstruction.push({
+      selector: path(element), layerSelector: path(layer), layerPosition: layerCss.position,
+      scrollRegionSelector: region === scrollRoot ? null : path(region), bounds: bounds(rect),
+      coveredCount, focusedCount, covered: covered.slice(0, 3)
+    });
+  };
+
+  const mapSelector = "[data-map], .leaflet-container, .mapboxgl-map, .maplibregl-map, .gm-style";
+  const mapMarkerSelector = "[data-map-marker], .map-marker, .leaflet-marker-icon, .mapboxgl-marker, .maplibregl-marker";
+  const clusterSelector = "[data-map-cluster], .marker-cluster, .map-marker-cluster";
+  const mapMarkers = new Map();
+  const collectMapMarker = ({ element, rect, ancestors }, viewport) => {
+    if (!element.matches(mapMarkerSelector) || rect.width < 8 || rect.height < 8 || rect.width > 96 || rect.height > 96 ||
+        ancestors.some(node => node.matches(clusterSelector + ", [aria-hidden=true]"))) return;
+    const map = ancestors.slice(1).find(node => node.matches(mapSelector) ||
+      node.matches("[role~=region]") && /\bmap\b/iu.test(node.getAttribute("aria-label")?.slice(0, 100) || ""));
+    if (!map || !reviewEntries.has(map) || ancestors.slice(1, ancestors.indexOf(map))
+      .some(node => node.matches(mapMarkerSelector))) return;
+    const mapRect = reviewEntries.get(map).rect;
+    if (mapRect.width < 100 || mapRect.height < 80) return;
+    const box = intersect(visibleLayoutBox(rect, ancestors.slice(1), viewport), mapRect);
+    if (!overlaps(box)) return;
+    if (!mapMarkers.has(map)) mapMarkers.set(map, []);
+    const markers = mapMarkers.get(map);
+    if (markers.length < 50) markers.push({ element, box });
+  };
+  const reportMapMarkerOverlap = () => {
+    for (const [map, markers] of mapMarkers) {
+      for (let index = 0; index < markers.length; index++) {
+        const first = markers[index];
+        for (const second of markers.slice(index + 1)) {
+          if (mapMarkerOverlap.length === reviewLimit) return;
+          const overlap = intersect(first.box, second.box);
+          if (!overlaps(overlap)) continue;
+          const width = overlap.right - overlap.left;
+          const height = overlap.bottom - overlap.top;
+          const area = box => (box.right - box.left) * (box.bottom - box.top);
+          const fraction = width * height / Math.min(area(first.box), area(second.box));
+          if (fraction < 0.2) continue;
+          mapMarkerOverlap.push({
+            selector: path(map), markerSelectors: [path(first.element), path(second.element)],
+            overlapWidth: round(width), overlapHeight: round(height), overlapFraction: round(fraction)
+          });
+        }
+      }
+    }
+  };
+
+  const hasGridSpan = (start, end) =>
+    [start, end].some(edge => edge.startsWith("span ") && edge !== "span 1") ||
+    start !== "auto" && end !== "auto" && end !== "span 1" && start !== "span 1" &&
+      (!/^\d+$/.test(start) || Number(end) - Number(start) !== 1);
+  const inspectCardGrid = ({ element, css, ancestors }, viewport) => {
+    if (cardDimensionOutliers.length === reviewLimit || !/^(inline-)?grid$/.test(css.display) ||
+        css.writingMode !== "horizontal-tb" || incompleteSubtree.has(element) ||
+        ancestors.some(node => transformed(style(node)))) return;
+    const tracks = css.gridTemplateColumns.replace(/\[[^\]]*\]/g, "").trim().split(/\s+/);
+    if (tracks.length < 2 || tracks.length > 12 || tracks.some(track => !/^\d+(?:\.\d+)?px$/.test(track))) return;
+    const widths = tracks.map(parseFloat);
+    if (Math.min(...widths) < 24 || Math.max(...widths) - Math.min(...widths) > geometryThreshold) return;
+    const items = (reviewChildren.get(element) || []).filter(({ css }) => !isLayer(css));
+    if (items.length < 3 || items.length > 60 ||
+        items.some(({ element }) => !element.matches(cardSelector))) return;
+    const cards = items.filter(({ css }) => !transformed(css) &&
+      !hasGridSpan(css.gridColumnStart, css.gridColumnEnd) && !hasGridSpan(css.gridRowStart, css.gridRowEnd));
+    const rows = [];
+    for (const card of [...cards].sort((a, b) => a.rect.top - b.rect.top)) {
+      const row = rows[rows.length - 1];
+      if (row && Math.abs(card.rect.top - row[0].rect.top) <= geometryThreshold) row.push(card);
+      else rows.push([card]);
+    }
+    const fullRows = rows.filter(row => row.length === tracks.length);
+    const fullRowCards = fullRows.flat();
+    if (fullRowCards.length < 3) return;
+    for (const row of fullRows) {
+      const ordered = [...row].sort((a, b) => a.rect.left - b.rect.left);
+      if (ordered.some((card, index) => index > 0 && card.rect.left < ordered[index - 1].rect.right - tolerance)) continue;
+      for (const card of row) {
+        if (cardDimensionOutliers.length === reviewLimit) return;
+        const { rect, ancestors } = card;
+        if (!overlaps(visibleLayoutBox(rect, ancestors.slice(1), viewport))) continue;
+        const comparable = peer => peer !== card && peer.element.localName === card.element.localName;
+        const widthPeers = fullRowCards.filter(comparable);
+        const heightPeers = row.filter(comparable);
+        const estimate = (axis, peers) => {
+          if (peers.length < 2) return null;
+          const sizes = peers.map(peer => peer.rect[axis]);
+          const typical = median(sizes);
+          if (Math.max(...sizes) - Math.min(...sizes) > Math.max(4, typical * 0.05) ||
+              Math.abs(rect[axis] - typical) <= Math.max(8, typical * 0.12)) return null;
+          return round(typical);
+        };
+        const peerWidth = estimate("width", widthPeers);
+        // In two-column rows, a stable height in other full rows can corroborate
+        // the matching sibling. Distinct row heights remain valid.
+        const heightReference = heightPeers.length === 1 ? widthPeers : heightPeers;
+        const peerHeight = heightPeers.length ? estimate("height", heightReference) : null;
+        if (peerWidth === null && peerHeight === null) continue;
+        cardDimensionOutliers.push({
+          selector: path(card.element), gridSelector: path(element), columnCount: tracks.length,
+          size: { width: round(rect.width), height: round(rect.height) }, peerWidth, peerHeight
+        });
+      }
+    }
+  };
+
   const viewportBox = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  for (const entry of reviewElements) {
+    inspectTruncatedText(entry, viewportBox);
+    inspectTopHeader(entry, viewportBox);
+    collectMapMarker(entry, viewportBox);
+    inspectCardGrid(entry, viewportBox);
+  }
+  reportMapMarkerOverlap();
   const navLayers = new Set();
   const inspectFixedBottomNavigation = entry => {
     const { element } = entry;
@@ -1070,6 +1360,211 @@
     }
   };
 
+  const tabPanelMismatches = [];
+  const impossibleCalendarDates = [];
+  const ids = value => value?.trim().split(/\s+/).filter(Boolean) || [];
+  const uniqueElement = id => {
+    const matches = document.querySelectorAll("#" + CSS.escape(id));
+    return matches.length === 1 ? matches[0] : null;
+  };
+  const semanticResult = (results, element, reason) => {
+    if (results.length < reviewLimit) results.push({ selector: path(element), ...unverified(reason) });
+  };
+  const semanticVisibility = element => {
+    if (hiddenByDisclosure(element)) return "hidden";
+    for (let node = element; node; node = node.parentElement) {
+      const css = style(node);
+      if (css.display === "none" || Number(css.opacity) === 0 || css.contentVisibility === "hidden") return "hidden";
+    }
+    const visibility = style(element).visibility;
+    if (visibility === "hidden" || visibility === "collapse") {
+      const descendants = [...element.querySelectorAll("*")];
+      return descendants.every(node => seen.has(node) && !reviewEntries.has(node)) ? "hidden" : "unknown";
+    }
+    // A box may be absent or displaced without the author hiding its contents.
+    const entry = reviewEntries.get(element);
+    if (!entry || !overlaps(intersect(entry.rect, viewportBox)) ||
+        entry.ancestors.some(node => {
+          const css = style(node);
+          if (transformed(css) || css.clipPath !== "none" || (css.maskImage && css.maskImage !== "none")) return true;
+          if (node === element || node === scrollRoot || node === document.body || css.display === "contents" ||
+              (css.overflowX === "visible" && css.overflowY === "visible")) return false;
+          const box = intersect(entry.rect, clientBox(node));
+          return (css.overflowX !== "visible" && box.left >= box.right) ||
+            (css.overflowY !== "visible" && box.top >= box.bottom);
+        })) return "unknown";
+    return "visible";
+  };
+  const tablistSelector = '[role~="tablist"]';
+  const tabSelector = '[role~="tab"]';
+  const panelSelector = '[role~="tabpanel"]';
+  let panelsByLabel;
+  const panelsForTab = tab => {
+    const targets = ids(tab.getAttribute("aria-controls"));
+    if (targets.length) return targets.map(uniqueElement);
+    if (!tab.id || uniqueElement(tab.id) !== tab) return [];
+    if (!panelsByLabel) {
+      panelsByLabel = new Map();
+      for (const panel of document.querySelectorAll(panelSelector + "[aria-labelledby]")) {
+        for (const id of new Set(ids(panel.getAttribute("aria-labelledby")))) {
+          if (!panelsByLabel.has(id)) panelsByLabel.set(id, []);
+          panelsByLabel.get(id).push(panel);
+        }
+      }
+    }
+    return panelsByLabel.get(tab.id) || [];
+  };
+  const inspectTabPanels = tablist => {
+    if (tabPanelMismatches.length === reviewLimit || semanticVisibility(tablist) !== "visible") return;
+    const unsure = reason => semanticResult(tabPanelMismatches, tablist, reason);
+    if (incompleteSubtree.has(tablist)) return unsure("incomplete-tablist-scope");
+    const tabs = [...tablist.querySelectorAll(tabSelector)].filter(tab => tab.closest(tablistSelector) === tablist);
+    if (tablist.hasAttribute("aria-owns") || tabs.length < 2) return unsure("tab-ownership-unresolved");
+    const selected = tabs.filter(tab => tab.getAttribute("aria-selected") === "true");
+    if (selected.length !== 1 || semanticVisibility(selected[0]) !== "visible") {
+      return unsure("selected-tab-unresolved");
+    }
+    const groups = tabs.map(panelsForTab);
+    if (groups.some(group => group.length !== 1 || !group[0]?.matches(panelSelector) || !seen.has(group[0]))) {
+      return unsure("linked-panels-unresolved");
+    }
+    const panels = groups.map(([panel]) => panel);
+    if (new Set(panels).size !== tabs.length) return unsure("panel-ownership-ambiguous");
+    const visibility = panels.map(semanticVisibility);
+    const visibleCount = visibility.filter(value => value === "visible").length;
+    if (visibleCount !== 1 || visibility.includes("unknown")) return unsure("displayed-panel-unresolved");
+    const expected = tabs.indexOf(selected[0]);
+    const displayed = visibility.indexOf("visible");
+    if (expected === displayed) return;
+    tabPanelMismatches.push({
+      status: "mismatch", selector: path(tablist), selectedTabSelector: path(tabs[expected]),
+      expectedPanelSelector: path(panels[expected]), displayedTabSelector: path(tabs[displayed]),
+      displayedPanelSelector: path(panels[displayed])
+    });
+  };
+
+  const monthNames = "january february march april may june july august september october november december".split(" ");
+  const monthPattern = "(" + monthNames.map(name => name === "may" ? name : name.slice(0, 3) + "(?:" + name.slice(3) + "|\\.)?")
+    .join("|") + ")";
+  const monthYear = new RegExp("^(?:(?:calendar|date picker)(?: for)? )?" + monthPattern + ",? +([0-9]{4})$", "i");
+  const englishDate = new RegExp("^(?:(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),? )?" +
+    "(?:" + monthPattern + " +([0-9]{1,2})|([0-9]{1,2}) +" + monthPattern + "),? +([0-9]{4})$", "i");
+  const calendarSelector = 'table:not([role]), [role~="grid"], [role~="table"]';
+  const dayCellSelector = 'td:not([role]), [role~="gridcell"], [role~="cell"]';
+  const calendarLabel = /^(?:calendar|date picker)\b/i;
+  const weekdays = "sunday monday tuesday wednesday thursday friday saturday".split(" ");
+  const tidyDateText = text => text?.trim().replace(/\s+/g, " ") || "";
+  const weekdayNumber = text => {
+    const name = tidyDateText(text).toLowerCase().replace(/\.$/, "");
+    return name.length >= 2 ? weekdays.findIndex(day => day.startsWith(name)) : -1;
+  };
+  const monthNumber = name => monthNames.findIndex(month => month.startsWith(name.slice(0, 3).toLowerCase())) + 1;
+  const maxDay = (year, month) => {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  };
+  const cellDate = (cell, day) => {
+    const labels = [cell, ...cell.querySelectorAll("button[aria-label], [role~=button][aria-label], time[datetime]")];
+    const dates = new Map();
+    for (const label of labels) {
+      if (label !== cell && !reviewEntries.has(label)) continue;
+      const english = englishDate.exec(tidyDateText(label.getAttribute("aria-label")));
+      const iso = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(label.getAttribute("datetime") || "");
+      for (const date of [english && {
+        year: +english[5], month: monthNumber(english[1] || english[4]), day: +(english[2] || english[3])
+      }, iso && { year: +iso[1], month: +iso[2], day: +iso[3] }]) {
+        if (date) dates.set(JSON.stringify(date), date);
+      }
+    }
+    if (!dates.size) return undefined;
+    const [date] = dates.values();
+    return dates.size === 1 && date.year > 0 && date.month >= 1 && date.month <= 12 && date.day === day ? date : null;
+  };
+  const inspectCalendar = calendar => {
+    if (impossibleCalendarDates.length === reviewLimit) return;
+    const label = tidyDateText(calendar.getAttribute("aria-label"));
+    const references = ids(calendar.getAttribute("aria-labelledby"));
+    const heading = calendar.previousElementSibling;
+    const caption = calendar.querySelector(":scope > caption");
+    const labelNodes = references.length ? references.map(uniqueElement) : [caption, heading?.matches(
+      'h1, h2, h3, h4, h5, h6, [role~="heading"]') ? heading : null];
+    const labels = [label, ...labelNodes.filter(node => node && reviewEntries.has(node) &&
+      !incompleteSubtree.has(node)).map(node => tidyDateText(node.innerText))];
+    const months = labels.map(value => monthYear.exec(value)).filter(Boolean);
+    const namedCalendar = labels.some(value => calendarLabel.test(value));
+    if (!months.length && !namedCalendar) return;
+    const headers = [...calendar.querySelectorAll('th, [role~="columnheader"]')].filter(cell =>
+      cell.closest(calendarSelector) === calendar && reviewEntries.has(cell));
+    const weekdayHeaders = new Set(headers.flatMap(cell => [
+      weekdayNumber(cell.getAttribute("aria-label")), weekdayNumber(cell.innerText)
+    ]).filter(value => value >= 0));
+    const unsure = reason => semanticResult(impossibleCalendarDates, calendar, reason);
+    const cells = [...calendar.querySelectorAll(dayCellSelector)].filter(cell =>
+      cell.closest(calendarSelector) === calendar && reviewEntries.has(cell));
+    const days = [];
+    let ambiguous = false;
+    for (const cell of cells) {
+      const content = tidyDateText(cell.innerText);
+      if (!content) continue;
+      if (!/^[0-9]{1,2}$/.test(content)) {
+        ambiguous = true;
+        continue;
+      }
+      const day = +content;
+      const date = cellDate(cell, day);
+      if (date === null) ambiguous = true;
+      days.push({ cell, day, date });
+    }
+    if (!namedCalendar && weekdayHeaders.size !== 7 && !days.some(entry => entry.date)) return;
+    const language = calendar.closest("[lang]")?.getAttribute("lang").trim();
+    if (language && !/^en(?:-|$)/i.test(language)) return unsure("unsupported-calendar-language");
+    if (incompleteSubtree.has(calendar)) return unsure("incomplete-calendar-scope");
+    if (!months.length) return unsure("calendar-month-year-unresolved");
+    const [, monthName, yearString] = months[0];
+    const year = +yearString;
+    const month = monthNumber(monthName);
+    if (!year || months.some(([, name, otherYear]) => +otherYear !== year || monthNumber(name) !== month)) {
+      return unsure("calendar-month-year-unresolved");
+    }
+    const report = ({ cell, day }, date, evidence) => {
+      const daysInMonth = maxDay(date.year, date.month);
+      if ((day < 1 || day > daysInMonth) && impossibleCalendarDates.length < reviewLimit) {
+        impossibleCalendarDates.push({ status: "impossible", selector: path(calendar), cellSelector: path(cell),
+          year: date.year, month: date.month, day, daysInMonth, evidence });
+      }
+    };
+    for (const entry of days) if (entry.date) report(entry, entry.date, "explicit-date");
+    if (days.length && days.every(entry => entry.date)) return;
+
+    // Infer assignment only when the day cells form a contiguous month sequence.
+    // A partial leading week can belong to the previous month. The next 1 starts a new month.
+    const first = days.findIndex(({ day }) => day === 1);
+    if (ambiguous || first < 0 || first > 6) return unsure("calendar-day-month-unresolved");
+    const rollover = days.findIndex(({ day }, index) => index > first && day === 1);
+    const current = days.slice(first, rollover === -1 ? undefined : rollover);
+    const leading = days.slice(0, first);
+    const trailing = rollover === -1 ? [] : days.slice(rollover);
+    const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+    const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+    const supportsMonth = (entry, date) => entry.date === undefined ||
+      (entry.date?.year === date.year && entry.date?.month === date.month);
+    const sequence = (entries, date, start) => entries.every((entry, index) =>
+      entry.day === start + index && supportsMonth(entry, date));
+    const currentDate = { year, month };
+    if (current.length < maxDay(year, month) || trailing.length > 14 ||
+        (leading.length && (!previous.year || leading[0].day < 22 || !sequence(leading, previous, leading[0].day))) ||
+        !sequence(current, currentDate, 1) || !sequence(trailing, next, 1)) {
+      return unsure("calendar-day-month-unresolved");
+    }
+    for (const [entries, date] of [[leading, previous], [current, currentDate]]) {
+      for (const entry of entries) if (!entry.date) report(entry, date, "day-sequence");
+    }
+  };
+  for (const { element } of reviewElements) {
+    if (element.matches(tablistSelector)) inspectTabPanels(element);
+    if (element.matches(calendarSelector)) inspectCalendar(element);
+  }
+
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
@@ -1130,8 +1625,10 @@
     minTarget,
     measurements,
     reviewSignals: {
+      tabPanelMismatches, impossibleCalendarDates,
       nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges,
-      componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation
+      componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
+      truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers
     },
     ...primary
   };
