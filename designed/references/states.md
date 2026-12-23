@@ -8,7 +8,7 @@ Inventory each in-scope component, screen, and task step. Group equivalent insta
 
 | Where | States to consider |
 |---|---|
-| Activatable controls | Default, hover, focus, pressed, selected, disabled, read-only, and busy. Check the input methods that apply. |
+| Activatable controls | Default, hover, pressed, selected, selected with hover, visible keyboard focus, disabled, read-only, and busy. Check the input methods that apply and sample keyboard focus on selected and unselected controls. Use SCREEN-04 for visible differences. |
 | Fields and forms | Empty and untouched, focused while empty, partially filled, valid, invalid on entry or blur, and corrected or cleared. In an authorized test environment, try submitting a blank required field and leaving an optional field blank. Check several simultaneous errors, draft or dirty state, submission pending, success, and rejection. Use [Components](rules.md) for FORM-01, FORM-02, VALIDATE-01, VALIDATE-02, and BUTTON-01. |
 | Lists, search, and data views | Populated, first-use empty, filtered to no results, loading, refreshing, stale, partially available, and failed. Include initial load and later updates where applicable. Use EMPTY-01, SEARCH-01, and LOAD-01 through LOAD-03. |
 | Disclosure, overlays, and navigation | Closed and open, collapsed and expanded, selected and unselected, nested, dismissed, back, and resumed. Use [Interactive controls](controls.md), UX-04, UX-10 through UX-14, and DIALOG-01. |

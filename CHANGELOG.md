@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expand Anti-Slop checks for accent edges and redundant selection cues. Require a rendered Anti-Slop recheck after interface edits.
 - Strengthen checks for where links land, what users can see before making a choice, and whether numeric promises agree across screens.
 - Expand split-layout checks for foldable screens and add optional motion patterns with interruption and accessibility checks.
 - Recheck rendered redesigns for graphic alignment, chart fidelity, redundant decoration, and missing controls.

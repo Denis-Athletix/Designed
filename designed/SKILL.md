@@ -111,7 +111,8 @@ Report each existing issue once under its original number. If a check reveals a 
 
 1. Implement only the approved items and keep their original numbers. Reuse existing components, design tokens, and interaction patterns. Request any missing files, access, or authorization needed for a specific item.
 2. Run Platform Detection before verification. Re-run affected tasks from their normal entry through the outcome and relevant recovery paths. Recheck affected states, transitions, and risk combinations using the same procedure as in Verify. Compare visual changes before and after at the same sizes and states. Recheck composition, affected peers, defining product cues, and original breakpoints.
-3. Test changed interactions with keyboard and touch where supported. Check reduced motion when animation changes. Report implementation and verification by finding number using the statuses above.
+3. After any agent edit to the interface, rerun the applicable [Anti-Slop checks](references/anti-slop.md) on the updated render before reporting completion. Include newly introduced elements, affected peers, and relevant states. Fix regressions within the approved scope and recheck the result. If a render or state is unavailable, report the missing check as **Unverified**.
+4. Test changed interactions with keyboard and touch where supported. Check reduced motion when animation changes. Report implementation and verification by finding number using the statuses above.
 
 ## Rule maintenance
 

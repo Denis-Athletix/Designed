@@ -452,6 +452,59 @@ button { flex: none; box-sizing: border-box; width: 20px; height: 20px;
         self.assertGreater(separation["fillDelta"], 0)
         self.assertEqual(separation["shadowCount"], 1)
 
+    def test_web_accent_edge_signals(self):
+        path = self.fixture / "accent-edges.html"
+        path.write_text("""<!doctype html>
+<style>
+  main { --accent: #6150d3; background: white; color: #111; }
+  main > * { position: relative; display: block; width: 200px; min-height: 32px; }
+  .private-shadow { background: #eef; box-shadow: inset 2px 0 var(--accent); }
+  .private-border { border-inline-start: 3px solid var(--accent); }
+  .private-pseudo::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent);
+  }
+  .private-dot::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 4px; background: var(--accent);
+  }
+  .private-card { border: 1px solid #aaa; border-top: 4px solid var(--accent); }
+  .private-alert::after {
+    content: ""; position: absolute; inset: 0 0 0 auto; width: 2px; background: var(--accent);
+  }
+  .private-inset-ring { box-shadow: inset 0 0 0 2px var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); box-shadow: inset -2px 0 var(--accent); }
+</style>
+<main id="private-scope">
+  <a href="#current" aria-current="true" class="private-shadow">private-current</a>
+  <div aria-selected="true" role="row" class="private-border private-pseudo">Selected</div>
+  <article class="private-card">Card</article>
+  <div role="alert" class="private-alert">Alert</div>
+  <div aria-selected="true" role="row" class="private-dot">Dot</div>
+  <a href="#other" aria-current="false" class="private-shadow">Other</a>
+  <div aria-selected="true" role="row" class="private-inset-ring">Inset ring</div>
+  <button autofocus aria-current="true">Focused</button>
+  <button aria-current="true" style="outline: 2px solid #6150d3">Outlined</button>
+</main>
+""", encoding="utf-8")
+
+        result = self.run_web(path, "--sizes", "400x640", "--selector", "#private-scope")
+        signals = self.read_json(result)["runs"][0]["reviewSignals"]["accentEdges"]
+        self.assertNotIn("private-", result.stdout)
+        main = ":root > :nth-child(2) > :nth-child(1)"
+        self.assertEqual([entry["selector"] for entry in signals], [
+            main + f" > :nth-child({index})" for index in range(1, 5)
+        ])
+        current, row, card, alert = signals
+        self.assertEqual([entry["kind"] for entry in signals], ["selected", "selected", "card", "alert"])
+        self.assertGreater(current["fillDelta"], 0)
+        self.assertEqual(current["cues"], [{"source": "inset-shadow", "side": "left", "thickness": 2}])
+        self.assertEqual(row["cues"], [
+            {"source": "border", "side": "left", "thickness": 3},
+            {"source": "::before", "side": "left", "thickness": 3},
+        ])
+        self.assertEqual(card["borderSideCount"], 4)
+        self.assertEqual(card["cues"], [{"source": "border", "side": "top", "thickness": 4}])
+        self.assertEqual(alert["cues"], [{"source": "::after", "side": "right", "thickness": 2}])
+
     def test_web_primary_action_comparison(self):
         before = self.fixture / "action-before.html"
         after = self.fixture / "action-after.html"

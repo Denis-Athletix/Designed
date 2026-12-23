@@ -276,6 +276,7 @@
   const repeatedDividers = [];
   const repeatedFrames = [];
   const redundantSeparation = [];
+  const accentEdges = [];
   const reviewElements = [];
   const reviewChildren = new Map();
   const reviewedChildCounts = new Map();
@@ -350,17 +351,83 @@
     }
     return null;
   };
-  const paintedBorders = (css, behind) => ["Top", "Right", "Bottom", "Left"].filter(side => {
+  const sides = ["Top", "Right", "Bottom", "Left"];
+  const paintedBorders = (css, behind) => sides.filter(side => {
     const border = color(css["border" + side + "Color"]);
     return css["border" + side + "Style"] !== "hidden" && css["border" + side + "Style"] !== "none" &&
       parseFloat(css["border" + side + "Width"]) > 0 && border?.[3] > 0 &&
       (!behind || colorDelta(border, behind) >= 8);
   });
-  const outerShadowCount = value => (value.match(/(?:[^(),]|\([^)]*\))+/g) || []).filter(shadow => {
+  const shadowLayers = value => value.match(/(?:[^(),]|\([^)]*\))+/g) || [];
+  const outerShadowCount = value => shadowLayers(value).filter(shadow => {
     const paint = shadow.match(/rgba?\([^)]*\)/)?.[0];
     return paint && color(paint)?.[3] >= 0.08 && !/\binset\b/.test(shadow) &&
       (shadow.replace(paint, "").match(/-?[\d.]+px/g) || []).some(length => Math.abs(parseFloat(length)) >= 1);
   }).length;
+  const selectedSelector = '[aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""])';
+  const cardSelector = 'article, [role~=article], [class~=card]';
+  const alertSelector = '[role~=alert], [class~=alert]';
+  const forcedColors = window.matchMedia("(forced-colors: active)").matches;
+  const accentPaint = (paint, behind) => paint?.[3] > 0 && (!behind || colorDelta(paint, behind) >= 8);
+  const narrowEdge = thickness => thickness > 0 && thickness <= 6;
+  const inspectAccentEdges = ({ element, css, rect, ancestors }) => {
+    if (accentEdges.length >= reviewLimit || forcedColors) return;
+    const kind = element.matches(selectedSelector) ? "selected" :
+      element.matches(alertSelector) ? "alert" : element.matches(cardSelector) ? "card" : null;
+    if (!kind || rect.width < 24 || rect.height < 12 || element.matches(":focus-within") ||
+        ancestors.some(node => blockEffects(style(node)) || transformed(style(node))) ||
+        css.backgroundImage !== "none" || css.borderImageSource !== "none") return;
+    const verticalOnly = kind === "selected";
+    const allowed = side => !verticalOnly || side === "Left" || side === "Right";
+    const behind = backdrop(element);
+    const fill = color(css.backgroundColor);
+    const surface = fill?.[3] === 1 ? fill : behind;
+    const borders = paintedBorders(css, css.backgroundClip === "border-box" ? surface : behind);
+    const cues = [];
+    for (const side of borders) {
+      const thickness = parseFloat(css["border" + side + "Width"]);
+      if (!allowed(side) || !narrowEdge(thickness)) continue;
+      const border = css["border" + side + "Color"];
+      const otherColors = new Set(borders.filter(other => side !== other).map(other => css["border" + other + "Color"]));
+      if (borders.length === 1 || (borders.length === 4 && otherColors.size === 1 && !otherColors.has(border))) {
+        cues.push({ source: "border", side: side.toLowerCase(), thickness });
+      }
+    }
+    for (const shadow of shadowLayers(css.boxShadow)) {
+      const paint = shadow.match(/rgba?\([^)]*\)/)?.[0];
+      if (!paint || !/\binset\b/.test(shadow) || !accentPaint(color(paint), surface)) continue;
+      const [x, y, blur = 0, spread = 0] = (shadow.replace(paint, "").match(/-?[\d.]+px/g) || []).map(parseFloat);
+      if (blur || spread || Boolean(x) === Boolean(y)) continue;
+      const side = x > 0 ? "Left" : x < 0 ? "Right" : y > 0 ? "Top" : "Bottom";
+      const thickness = Math.abs(x || y);
+      if (allowed(side) && narrowEdge(thickness)) cues.push({ source: "inset-shadow", side: side.toLowerCase(), thickness });
+    }
+    const positioned = css.position !== "static";
+    if (positioned && hasGeneratedContent(element)) {
+      for (const source of ["::before", "::after"]) {
+        const pseudo = getComputedStyle(element, source);
+        // A painted, empty strip anchored to a nearby edge of this element.
+        if (pseudo.content !== '""' || pseudo.position !== "absolute" || pseudo.display === "none" ||
+            pseudo.visibility !== "visible" || blockEffects(pseudo) || transformed(pseudo) ||
+            !accentPaint(color(pseudo.backgroundColor), surface)) continue;
+        for (const side of sides) {
+          if (!allowed(side)) continue;
+          const vertical = side === "Left" || side === "Right";
+          const thickness = parseFloat(vertical ? pseudo.width : pseudo.height);
+          const length = parseFloat(vertical ? pseudo.height : pseudo.width);
+          const offset = parseFloat(pseudo[side.toLowerCase()]);
+          if (narrowEdge(thickness) && length >= (vertical ? rect.height : rect.width) / 2 &&
+              offset >= -tolerance && offset <= 4) {
+            cues.push({ source, side: side.toLowerCase(), thickness });
+          }
+        }
+      }
+    }
+    if (cues.length) accentEdges.push({
+      selector: path(element), kind, cues,
+      borderSideCount: borders.length, fillDelta: round(colorDelta(fill, behind))
+    });
+  };
   const inspectSeparation = ({ element, css, rect, ancestors }) => {
     if (element === root || element === document.body || !element.parentElement ||
         element.namespaceURI !== "http://www.w3.org/1999/xhtml" || element.matches(":focus-within") ||
@@ -601,6 +668,7 @@
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
+    inspectAccentEdges(entry);
     const paint = inspectSeparation(entry);
     if (paint) separation.set(element, paint);
   }
@@ -650,7 +718,7 @@
     truncated,
     minTarget,
     measurements,
-    reviewSignals: { nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation },
+    reviewSignals: { nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges },
     ...primary
   };
 }

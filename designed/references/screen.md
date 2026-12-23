@@ -38,6 +38,7 @@ Use available inspection tools to verify suspected issues. Inspect rendered spac
 - **Avoid** — Low-contrast text over a changing background, success and error cues conveyed only by hue, and focus rings that blend into adjacent surfaces.
 - **Do** — Use existing semantic color tokens. Pair meaningful color differences with text, shape, or another visible indicator. Give focus, selection, disabled, and error states distinct treatments where they apply.
 - **Verify** — Measure the rendered foreground against its actual adjacent background in supported themes and relevant states. For gradients, images, or translucency, check the lowest-contrast region that can appear behind the content. Include small secondary labels and meaningful icons. For WCAG AA web targets, check at least 4.5:1 for normal text and 3:1 for large text and applicable non-text cues. Check that states remain understandable without relying on color.
+  - **Selection states** — Compare default, hover, pressed, selected, selected with hover, and visible keyboard focus (`:focus-visible` on the web), as applicable. Confirm selection stays apparent when the pointer leaves and when focus moves. Check that focus is visible on selected and unselected controls, including in forced colors where supported.
 
 ### SCREEN-05 — Icons and controls
 
