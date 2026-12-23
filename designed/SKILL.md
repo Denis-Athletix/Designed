@@ -44,7 +44,7 @@ For `quick`, `audit`, and `deep`, follow [Audit coverage and verification](refer
 
 Use [Components](references/rules.md) for interface patterns such as forms, navigation, and tables. Use [Interactive controls](references/controls.md) for behavior such as filtering, editing, and gestures. Use [Workflows](references/workflows.md) for onboarding, sharing, and messaging. Use [Commerce](references/commerce.md) for discovery, product selection, carts, checkout, payments, and billing. Apply relevant rules to both task behavior and visual presentation. Judge a missing feature only when the evidence shows that the task requires it.
 
-Use [Design Systems](references/design-systems.md) to check shared token roles and themes, component variant coverage, and adaptive behavior in different containers. Apply it when these decisions affect the requested review.
+Use [Design Systems](references/design-systems.md) to check shared tokens and themes, variant coverage and naming, adaptive component layout, and implementation-ready design assets when those are in scope. Apply it when these decisions affect the requested review.
 
 Use [Media & Playback](references/media.md) for audio and video playback, previews, live transcripts, and image magnification. Follow GALLERY-01 for item selection and carousel rotation.
 

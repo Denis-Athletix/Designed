@@ -84,7 +84,7 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed consistency` | Comparable controls and patterns across screens |
 | `designed verify` | Read-only rechecks by original finding number |
 
-The [skill](designed/SKILL.md) draws on 148 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, component variants, and adaptation to container width. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+The [skill](designed/SKILL.md) draws on 149 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, variant naming and coverage, adaptation to container width, and design handoff. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
 
 ## Verify audit coverage
 
@@ -117,7 +117,7 @@ node designed/scripts/measure-web.cjs --sizes 390x844,1280x800 examples/before.h
 
 The runner writes JSON and uses a fresh browser context. It flags local clipping, sidebar space for a complete record and its actions, and content overlap with fixed bottom navigation. It also flags unusual button sizes among peers, icon and text misalignment, and repeated sample values or images.
 
-Additional checks flag floating labels over field values, actions outside their rows, obstructed open menus, and a carousel indicator that disagrees with its visible slide. Comparing two rendered states with `--primary-selector` and `--compare-with` can reveal shifts in neighboring elements.
+Additional checks flag floating labels over field values, actions outside their rows, obstructed open menus, and a carousel indicator that disagrees with its visible slide. Comparing two rendered states with `--primary-selector` and `--compare-with` can reveal shifts in neighboring elements. Further candidates cover icon scale, similar colors with distinct values, competing accents, mobile menu alignment, and weekday labels missing from a visible calendar.
 
 Use `--explore-states` with a trusted local HTML fixture to compare geometry across native disclosure and form field states offline. Confirm automated signals against the rendered interface. See the [measurement guide](designed/references/measurements.md) for setup, limitations and privacy considerations.
 

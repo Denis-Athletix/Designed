@@ -855,23 +855,30 @@
   const meaningfulImage = ({ element, rect }) => element instanceof HTMLImageElement &&
     element.complete && element.naturalWidth > 0 && rect.width >= 32 && rect.height >= 32;
   const iconSelector = "svg, img, [role~=img]";
+  const iconToLineHeightMismatch = [];
+  const mobileMenuAlignment = [];
+  const iconAlignmentControlSelector = buttonSelector + ", a[href], [role~=tab]";
+  const labeledControlSelector = iconAlignmentControlSelector + ", [role~=link], [role~=menuitem]";
   const labelGeometry = new Map();
   for (const entry of reviewElements) {
     const { element, ancestors, rect, fragments } = entry;
-    const control = ancestors.find(node => node.matches(buttonSelector + ", a[href], [role~=tab]"));
+    const control = ancestors.find(node => node.matches(labeledControlSelector));
     if (!control || incompleteSubtree.has(control)) continue;
-    if (!labelGeometry.has(control)) labelGeometry.set(control, { text: [], icons: [] });
+    if (!labelGeometry.has(control)) labelGeometry.set(control, { text: [], owners: [], icons: [] });
     const label = labelGeometry.get(control);
     if (element !== control && element.matches(iconSelector) &&
         !ancestors.slice(1, ancestors.indexOf(control)).some(node => node.matches(iconSelector))) {
       label.icons.push(entry);
     }
     if (fragments.length && !ancestors.slice(0, ancestors.indexOf(control)).some(node => node.matches(iconSelector)) &&
-        rect.width > 1 && rect.height > 1) label.text.push(...fragments);
+        rect.width > 1 && rect.height > 1) {
+      label.text.push(...fragments);
+      label.owners.push(entry);
+    }
   }
   for (const [element, { text, icons }] of labelGeometry) {
     if (iconTextAlignment.length === reviewLimit) break;
-    if (icons.length !== 1 || !text.length || !oneLine(text)) continue;
+    if (!element.matches(iconAlignmentControlSelector) || icons.length !== 1 || !text.length || !oneLine(text)) continue;
     const control = reviewEntries.get(element);
     const icon = icons[0];
     if (!control || control.css.writingMode !== "horizontal-tb" || meaningfulImage(icon) ||
@@ -886,6 +893,70 @@
       selector: path(element), iconSelector: path(icon.element),
       iconBounds: bounds(icon.rect), labelCenterY: round(verticalCenter(label)),
       verticalCenterOffset: round(centerOffset)
+    });
+  }
+
+  const inspectIconProportion = (element, { text, owners, icons }) => {
+    if (iconToLineHeightMismatch.length >= reviewLimit || icons.length !== 1 || !text.length || !oneLine(text)) return;
+    const control = reviewEntries.get(element);
+    const icon = icons[0];
+    const label = edgesOf(text);
+    if (!control || meaningfulImage(icon) || control.css.writingMode !== "horizontal-tb" ||
+        icon.ancestors.some(node => transformed(style(node))) || !clippedVisibleBox(icon.element) ||
+        label.right > icon.rect.left + tolerance && icon.rect.right > label.left + tolerance ||
+        Math.abs(verticalCenter(icon.rect) - verticalCenter(label)) > Math.max(3, icon.rect.height / 3)) return;
+    // Computed "normal" is font-dependent, so only compare resolved line heights.
+    const lineHeight = parseFloat(owners[0].css.lineHeight);
+    if (!Number.isFinite(lineHeight) || lineHeight <= 0 ||
+        owners.some(({ css }) => parseFloat(css.lineHeight) !== lineHeight)) return;
+    const ratio = icon.rect.height / lineHeight;
+    if (Math.abs(icon.rect.height - lineHeight) < 5 || ratio >= 0.5 && ratio <= 1.5) return;
+    iconToLineHeightMismatch.push({
+      selector: path(element), iconSelector: path(icon.element),
+      iconHeight: round(icon.rect.height), lineHeight: round(lineHeight), ratio: round(ratio)
+    });
+  };
+
+  const menuNavigationSelector = "nav, [role~=navigation], [role~=menu]";
+  const menuItemSelector = "a[href], [role~=link], [role~=menuitem]";
+  const mobileMenuGroups = new Map();
+  for (const [element, label] of labelGeometry) {
+    inspectIconProportion(element, label);
+    if (innerWidth > 600 || !element.matches(menuItemSelector)) continue;
+    const menu = element.closest(menuNavigationSelector);
+    const listItem = element.closest("li, [role~=listitem]");
+    const row = listItem && menu?.contains(listItem) ? listItem : element;
+    const group = row.parentElement;
+    const control = reviewEntries.get(element);
+    if (!menu || !group || !menu.contains(group) || incompleteSubtree.has(group) || !control ||
+        !label.text.length || !oneLine(label.text) || control.css.writingMode !== "horizontal-tb" ||
+        control.ancestors.some(node => transformed(style(node))) || !clippedVisibleBox(element)) continue;
+    if (!mobileMenuGroups.has(group)) mobileMenuGroups.set(group, []);
+    const box = edgesOf(label.text);
+    mobileMenuGroups.get(group).push({
+      element, row, box, direction: control.css.direction,
+      lead: control.css.direction === "rtl" ? box.right : box.left
+    });
+  }
+  for (const [group, entries] of mobileMenuGroups) {
+    if (mobileMenuAlignment.length >= reviewLimit) break;
+    if (entries.length < 3 || entries.length > 30 || new Set(entries.map(({ row }) => row)).size !== entries.length ||
+        new Set(entries.map(({ direction }) => direction)).size !== 1) continue;
+    // Only compare peers in a vertical list. Grids, toolbars, and nested groups have different anchors.
+    entries.sort((a, b) => a.box.top - b.box.top);
+    if (entries.some(({ box }, i) => i > 0 &&
+        (box.top < entries[i - 1].box.bottom - geometryThreshold ||
+         box.top - entries[i - 1].box.bottom > 96))) continue;
+    const anchor = median(entries.map(({ lead }) => lead));
+    const peers = entries.filter(({ lead }) => Math.abs(lead - anchor) <= 4);
+    if (peers.length < 2 || peers.length <= entries.length / 2) continue;
+    const outliers = entries.filter(({ lead }) => Math.abs(lead - anchor) >= 8);
+    if (!outliers.length) continue;
+    mobileMenuAlignment.push({
+      selector: path(group), anchor: round(anchor), peerCount: peers.length, outlierCount: outliers.length,
+      outliers: outliers.slice(0, 5).map(({ element, lead }) => ({
+        selector: path(element), offset: round(lead - anchor)
+      }))
     });
   }
 
@@ -1543,6 +1614,77 @@
     const name = tidyDateText(text).toLowerCase().replace(/\.$/, "");
     return name.length >= 2 ? weekdays.findIndex(day => day.startsWith(name)) : -1;
   };
+  const calendarHeaderVisibility = [];
+  const weekdayHeaderSelector = 'th:not([scope=row]), [role~="columnheader"]';
+  const weekdayHeaderContent = element => {
+    const text = tidyDateText(element.innerText);
+    if (!text || text.length > 12) return null;
+    const named = weekdayNumber(element.getAttribute("aria-label"));
+    const full = weekdayNumber(text);
+    if (named >= 0 || full >= 0) return named >= 0 ? named : full;
+    return /^[smtwf]$/i.test(text) ? text.toLowerCase() : null;
+  };
+  const isWeekdayHeaderRow = headers => {
+    if (headers.length !== 7) return false;
+    const names = headers.map(weekdayHeaderContent);
+    return weekdays.some((_, start) => names.every((name, index) => {
+      const day = (start + index) % 7;
+      return name === day || name === weekdays[day][0];
+    }));
+  };
+  const weekdayHeaderGroups = new Map();
+  for (const { element } of reviewElements) {
+    if (!element.matches(weekdayHeaderSelector) || !element.parentElement) continue;
+    const row = element.parentElement;
+    if (!weekdayHeaderGroups.has(row)) weekdayHeaderGroups.set(row, []);
+    weekdayHeaderGroups.get(row).push(element);
+  }
+  const weekdayRows = [...weekdayHeaderGroups.entries()].filter(([, headers]) => isWeekdayHeaderRow(headers));
+  const visibleWeekdayCount = headers => headers.filter(header => {
+    const text = boundedText(header, true);
+    return text?.nodes.some(node => {
+      range.selectNodeContents(node);
+      return [...range.getClientRects()].some(fragment => {
+        if (!fragment.width || !fragment.height) return false;
+        const { ancestors } = reviewEntries.get(node.parentElement);
+        const box = visibleLayoutBox(fragment, ancestors, viewportBox);
+        return box.right - box.left >= fragment.width * 0.65 && box.bottom - box.top >= fragment.height * 0.65;
+      });
+    });
+  }).length;
+
+  const inspectCalendarHeaders = (calendar, cells) => {
+    if (calendarHeaderVisibility.length >= reviewLimit || incompleteSubtree.has(calendar)) return;
+    const entry = reviewEntries.get(calendar);
+    const scroller = entry.ancestors.find(node => isScrollRegion(node, style(node)));
+    if (!scroller || scroller.scrollTop < 8 ||
+        entry.ancestors.some(node => transformed(style(node)))) return;
+    const local = weekdayRows.filter(([row]) => row.closest(calendarSelector) === calendar);
+    if (!local.length) return;
+    const visibleDays = cells.map(cell => reviewEntries.get(cell)).filter(({ rect, ancestors }) => {
+      const box = visibleLayoutBox(rect, ancestors.slice(1), viewportBox);
+      return box.right - box.left >= rect.width * 0.7 && box.bottom - box.top >= rect.height * 0.7;
+    });
+    if (visibleDays.length < 7) return;
+    // A separate header row can provide context when it lines up with these date columns.
+    const localHeaders = local[0][1];
+    const aligned = ([, headers]) => headers.every((header, index) => {
+      const other = reviewEntries.get(header).rect;
+      const reference = reviewEntries.get(localHeaders[index]).rect;
+      return Math.abs(horizontalCenter(other) - horizontalCenter(reference)) <= Math.max(3, reference.width * 0.15);
+    });
+    const closestViewport = clientBox(scroller);
+    const shared = weekdayRows.filter(([row]) => row.closest(calendarSelector) !== calendar &&
+      (scroller.contains(row) || scroller.parentElement?.contains(row)) &&
+      reviewEntries.get(row)?.rect.top <= closestViewport.top + 36).filter(aligned);
+    const visible = Math.max(...[...local, ...shared].map(([, headers]) => visibleWeekdayCount(headers)));
+    if (visible === 7) return;
+    calendarHeaderVisibility.push({
+      selector: path(calendar), scrollRegionSelector: path(scroller), headerSelector: path(local[0][0]),
+      visibleWeekdayCount: visible, expectedWeekdayCount: 7, visibleDayCount: visibleDays.length,
+      scrollTop: round(scroller.scrollTop)
+    });
+  };
   const monthNumber = name => monthNames.findIndex(month => month.startsWith(name.slice(0, 3).toLowerCase())) + 1;
   const maxDay = (year, month) => {
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -1600,8 +1742,9 @@
       if (date === null) ambiguous = true;
       days.push({ cell, day, date });
     }
-    if (!namedCalendar && weekdayHeaders.size !== 7 && !days.some(entry => entry.date)) return;
     const language = calendar.closest("[lang]")?.getAttribute("lang").trim();
+    if (!language || /^en(?:-|$)/i.test(language)) inspectCalendarHeaders(calendar, cells);
+    if (!namedCalendar && weekdayHeaders.size !== 7 && !days.some(entry => entry.date)) return;
     if (language && !/^en(?:-|$)/i.test(language)) return unsure("unsupported-calendar-language");
     if (incompleteSubtree.has(calendar)) return unsure("incomplete-calendar-scope");
     if (!months.length) return unsure("calendar-month-year-unresolved");
@@ -1795,6 +1938,141 @@
     }
   };
 
+  const nearDuplicateColors = [];
+  const accentColorOveruse = [];
+  const paintStates = [
+    ":disabled", ":checked", ":focus", "[hidden]", "[inert]", "[aria-hidden=true]", "[aria-disabled=true]",
+    "[aria-invalid]:not([aria-invalid=false])", "[aria-busy=true]", "[aria-current]", "[aria-selected]",
+    "[aria-pressed]", "[aria-checked]", "[aria-live]:not([aria-live=off])", "[data-status]",
+    "[role~=alert]", "[role~=status]", "[role~=progressbar]", "[role~=meter]",
+    "figure", "svg", "canvas", "img", "[role~=img]"
+  ].join(",");
+  const palette = new Map();
+  // Compare opaque sRGB paints in OKLab so equal RGB steps do not imply equal visual differences.
+  const paletteColor = rgb => {
+    const key = rgb.slice(0, 3).join(",");
+    if (!palette.has(key)) {
+      const [r, g, b] = rgb.slice(0, 3).map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      const lightness = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+      const a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      const bAxis = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      palette.set(key, { key, rgb, lightness, a, b: bAxis, chroma: Math.hypot(a, bAxis), hue: Math.atan2(bAxis, a) });
+    }
+    return palette.get(key);
+  };
+  const opaquePaint = paint => {
+    const rgb = color(paint);
+    return rgb?.[3] === 1 ? paletteColor(rgb) : null;
+  };
+  const paletteBackdrop = (entry, includeSelf) => {
+    for (const node of entry.ancestors.slice(includeSelf ? 0 : 1)) {
+      const css = style(node);
+      if (css.display === "contents") continue;
+      const rgb = color(css.backgroundColor);
+      if (!rgb || css.backgroundImage !== "none" || (rgb[3] > 0 && rgb[3] < 1)) return null;
+      if (rgb[3] === 1) {
+        if (css.backgroundClip !== "border-box" || (node !== entry.element && css.display === "inline")) return null;
+        return paletteColor(rgb);
+      }
+    }
+    // A shared transparent canvas is comparable within a single snapshot.
+    return { key: "canvas" };
+  };
+  const inspectColorPeers = (parent, children) => {
+    if (forcedColors || !parent || children.length < 2 || children.length > 48 ||
+        reviewedChildCounts.get(parent) !== parent.childElementCount) return;
+    if (nearDuplicateColors.length >= reviewLimit && accentColorOveruse.length >= reviewLimit) return;
+    const peers = [];
+    for (const entry of children) {
+      const { element, css, ancestors, fragments, isControl } = entry;
+      if (element.matches(":focus-within") || element.closest(paintStates) || css.backgroundImage !== "none" ||
+          ancestors.some(node => blockEffects(style(node)) || transformed(style(node))) ||
+          hasGeneratedContent(element)) continue;
+      const box = clippedVisibleBox(element);
+      if (!box || box.width < 12 || box.height < 8 ||
+          box.width * box.height < box.rect.width * box.rect.height / 2) continue;
+      const ownText = Boolean(fragments?.length);
+      const fill = css.backgroundClip === "border-box" ? opaquePaint(css.backgroundColor) : null;
+      const foreground = ownText && css.textShadow === "none" && parseFloat(css.webkitTextStrokeWidth) === 0 &&
+        (!css.webkitTextFillColor || css.webkitTextFillColor === css.color) ? opaquePaint(css.color) : null;
+      if (!ownText && !isControl && !fill) continue;
+      peers.push({ entry, fill, foreground });
+    }
+
+    const groups = new Map();
+    const samplePaint = (peer, paint, kind) => {
+      if (!paint) return;
+      const { entry } = peer;
+      const { css, element } = entry;
+      const surface = paletteBackdrop(entry, kind === "foreground");
+      if (!surface || surface.key === paint.key) return;
+      // Separate text hierarchy and explicit semantics even when tags coincide.
+      const role = [kind, element.localName, element.getAttribute("role"), element.type,
+        Number.parseFloat(css.fontSize), css.fontWeight, surface.key].join("|");
+      if (!groups.has(role)) groups.set(role, { kind, colors: new Map() });
+      const { colors } = groups.get(role);
+      if (!colors.has(paint.key)) colors.set(paint.key, { paint, examples: [] });
+      colors.get(paint.key).examples.push(element);
+    };
+    if (nearDuplicateColors.length < reviewLimit) {
+      for (const peer of peers) {
+        samplePaint(peer, peer.fill, "fill");
+        samplePaint(peer, peer.foreground, "foreground");
+      }
+      for (const { kind, colors } of groups.values()) {
+        const samples = [...colors.values()];
+        for (let index = 0; index < samples.length; index++) {
+          const first = samples[index];
+          for (const second of samples.slice(index + 1)) {
+            if (nearDuplicateColors.length >= reviewLimit) break;
+            const a = first.paint;
+            const b = second.paint;
+            const distance = Math.hypot(a.lightness - b.lightness, a.a - b.a, a.b - b.b);
+            if (distance > 0.02) continue;
+            nearDuplicateColors.push({
+              selector: path(parent), paint: kind, distance: Math.round(distance * 10000) / 10000,
+              sampleCounts: [first.examples.length, second.examples.length],
+              sampleSelectors: [path(first.examples[0]), path(second.examples[0])]
+            });
+          }
+        }
+      }
+    }
+
+    if (accentColorOveruse.length >= reviewLimit || peers.length < 3) return;
+    const emphases = [];
+    for (const { entry, fill, foreground } of peers) {
+      const { css, element, isControl } = entry;
+      const prominentText = !element.matches("a[href], [role~=link]") &&
+        (isControl || Number.parseFloat(css.fontSize) >= 18 || Number(css.fontWeight) >= 600);
+      const kind = fill?.chroma >= 0.1 ? "fill" : "foreground";
+      const paint = kind === "fill" ? fill : prominentText ? foreground : null;
+      if (!paint || paint.chroma < 0.1) continue;
+      const surface = paletteBackdrop(entry, kind === "foreground");
+      if (!surface || (surface.rgb &&
+          Math.abs(paint.lightness - surface.lightness) < 0.26)) continue;
+      emphases.push({ element, hue: paint.hue, kind });
+    }
+    const angularLimit = 20 * Math.PI / 180;
+    let strongest = [];
+    for (const reference of emphases) {
+      const family = emphases.filter(({ hue }) => Math.acos(Math.cos(hue - reference.hue)) <= angularLimit);
+      if (family.length > strongest.length) strongest = family;
+    }
+    if (strongest.length < 3 || strongest.length / peers.length < 0.6) return;
+    accentColorOveruse.push({
+      selector: path(parent), peerCount: peers.length, accentCount: strongest.length,
+      fillCount: strongest.filter(({ kind }) => kind === "fill").length,
+      sampleSelectors: strongest.slice(0, 5).map(({ element }) => path(element))
+    });
+  };
+
   const separation = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
@@ -1815,6 +2093,7 @@
   };
   for (const [parent, children] of reviewChildren) {
     if (!parent) continue;
+    inspectColorPeers(parent, children);
     inspectPeerButtons(parent, children);
     inspectRepeatedContent(parent, children);
     const dividers = new Map();
@@ -1858,11 +2137,12 @@
     minTarget,
     measurements,
     reviewSignals: {
-      tabPanelMismatches, impossibleCalendarDates, carouselIndicatorMismatch,
+      tabPanelMismatches, impossibleCalendarDates, carouselIndicatorMismatch, nearDuplicateColors, accentColorOveruse,
       nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges,
       componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
       truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,
-      floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction
+      floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction,
+      iconToLineHeightMismatch, mobileMenuAlignment, calendarHeaderVisibility
     },
     ...primary,
     ...neighborSample

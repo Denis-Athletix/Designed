@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Expand guidance for icon scale, color roles and dark themes, information placement, container removal, decisions and value swaps in forms, mobile menus, visible multi-selection, scrolling calendars, missing pages, and design system inventories and handoff.
+- Strengthen Anti-Slop checks for excess containers, competing accents, decorative icons, and competing actions. Add five web signals for icon proportion, similar colors, accent repetition, mobile menu alignment, and weekday header availability.
+
 - Update Designed automatically before each review. Validate the installed files and preserve local modifications when an update cannot safely apply.
 - Extend existing rules for floating labels, radio selections, theme settings, adaptive list rows, sign-in dialogs, animated menu triggers, button transformations, reactions, floating action groups, carousel selection, color vision differences, and inline editing.
 - Add web measurement candidates for floating labels that cover field values, action movement between states, inconsistent carousel indicators, row action overflow, and obstruction in open menus.

@@ -9,7 +9,8 @@ Use these rules when a finding involves shared tokens, reusable component varian
 - **When** — Multiple components or themes share visual roles such as surfaces, text, actions, or status.
 - **Avoid** — Repeating raw palette values across components or using the same token for unrelated roles just because the current values match. Avoid making a change for one theme alter another unintentionally.
 - **Do** — Map primitive values to semantic roles such as primary action, muted text, and destructive foreground. Map those roles to theme-specific values so each theme can change independently without changing the component API. Add a component-level token when its role needs independent control. Apply COLOR-01 to brand and status roles and SCREEN-04 to rendered contrast.
-- **Verify** — Trace one shared role from its theme value to several components. Compare the same components and states in each theme. In a local preview, change one theme's value and check that its expected instances update while the other themes and unrelated roles retain their values.
+  - **Color inventory** — Sample current token definitions and rendered colors across representative views, themes, and states. Record where each color appears and the role it serves. Review near-identical values for the same role and accidental raw values. Consolidate supported duplicates through a shared primitive or role token as appropriate. Keep meaningful state, data, and theme differences.
+- **Verify** — Confirm any merged aliases preserve their intended roles in each theme and state. Trace one shared role from its theme value to several components. Compare the same components and states in each theme. In a local preview, change one theme's value and check that its expected instances update while the other themes and unrelated roles retain their values.
 
 ## Component families
 
@@ -18,7 +19,8 @@ Use these rules when a finding involves shared tokens, reusable component varian
 - **When** — A reusable component ships multiple sizes, styles, or content configurations.
 - **Avoid** — Designing polished defaults and leaving supported combinations with missing states, inaccessible controls, or broken layout.
 - **Do** — List supported variant, size, content, and state combinations. Carry the same behavior and meaning across equivalent variants. Allow deliberate differences when the role requires them. Use representative short and long content, optional slots, and missing media where supported. Check default, focus, pressed, selected, disabled, pending, and error states as applicable.
-- **Verify** — Compare equivalent variants side by side with the same content and states. Exercise representative combinations where dimensions interact, such as a compact size with a long label and a busy state. Check the accessible name, hit area, and action in actual usage.
+  - **Component and variant names** — Use a readable base name and consistent property names for purpose, size, and state. An example is `Button` with `Purpose=Primary`, `Size=Compact`, and `State=Pending`. Use existing tooling conventions and record aliases where design and implementation use different terms.
+- **Verify** — Find the same component variant in design assets and the implementation or component library when both are available. Confirm that purpose, size, and state are distinct. Compare equivalent variants side by side with the same content and states. Exercise representative combinations where dimensions interact, such as a compact size with a long label and a busy state. Check the accessible name, hit area, and action in actual usage.
 
 ### SYSTEM-03 — Adapt to the space allocated to a component
 
@@ -26,3 +28,12 @@ Use these rules when a finding involves shared tokens, reusable component varian
 - **Avoid** — A layout that only responds to the window width and clips content in a narrow pane or wastes space in a wide one.
 - **Do** — Base the component's layout changes on available container space and content needs. Reflow content in task order, preserve readable labels and reachable actions, and keep selection and input when the layout changes. Apply SCREEN-02 to the surrounding screen and UX-04 to retained task context.
 - **Verify** — Render the component in a narrow pane and a wide main area at the same window width. Resize the container across its reflow point. Check long labels and enlarged text. Check that focus, input, and selection remain usable during the change.
+
+## Design handoff
+
+### SYSTEM-04 — Identify the implementation-ready design
+
+- **When** — An audit includes shared design assets, prototype files, or annotations used to guide implementation.
+- **Avoid** — Giving current screens and draft explorations the same status or leaving a developer to infer which variant, transition, or state is approved.
+- **Do** — Give approved screens a clear status and make them easy to locate by feature. Link the component variants, relevant states, behavior notes, and prototypes that explain their implementation. Label experiments and superseded versions separately. Keep examples and annotations current when the approved design changes. Use the team’s existing file structure if recipients can identify the intended materials.
+- **Verify** — From the handoff entry, find the approved screen, its component variants, and the behavior for a representative interaction and failure. Compare their status and version. Check that a nearby experiment or archived example is distinguishable from the approved design.
