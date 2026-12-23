@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Strengthen checks for where links land, what users can see before making a choice, and whether numeric promises agree across screens.
+- Expand split-layout checks for foldable screens and add optional motion patterns with interruption and accessibility checks.
+- Recheck rendered redesigns for graphic alignment, chart fidelity, redundant decoration, and missing controls.
+- Add platform checks for native iOS, iPadOS, macOS and Material 3 Android across phone, expanded and desktop windows. Route browser and hybrid surfaces to the conventions they use.
+- Expand dashboard checks for the reader's decision, comparable periods, and reconciliation across totals, charts, and detail records.
+- Check that a finished upload batch shows final counts and gives each failed file a recovery action suited to its cause.
+
 ## 0.1.0 — 2026-12-22
 
 First public beta.

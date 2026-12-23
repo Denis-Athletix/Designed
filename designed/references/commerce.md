@@ -82,12 +82,12 @@ Use [UX-16](ux.md#ux-16--recommendations-that-fit-the-current-task) for compatib
 - **Do** — Offer precise entry for large quantities. Keep a normal tap to one step. If hold-to-repeat is useful, delay repetition, cap acceleration and stop on release, cancellation or lost focus. Keep price, quantity and limits synchronized.
 - **Verify** — Tap, hold, drag away and interrupt at both bounds. Check the final quantity and total against the cart.
 
-### PROMO-01 — Eligibility and progress toward an offer
+### PROMO-01 — Consistent conditions and numeric promises
 
-- **When** — An offer depends on minimum spend, eligible items, region, or currency.
-- **Avoid** — Showing a stale amount remaining, counting ineligible items or advertising an unavailable offer as attainable.
-- **Do** — State applicable conditions near the offer and show the remaining amount in the cart currency when the threshold is known and reachable. Explain what qualifies, including exclusions that affect progress. Recalculate after changes to items, quantities, discounts, region or currency. Explain when a change removes eligibility or the offer no longer applies.
-- **Verify** — Move the cart across the threshold in both directions, add an excluded item and change region or currency. Check eligibility, amount remaining, applied offer, and final total.
+- **When** — An offer, benefit, or allowance has qualifying conditions, or a numeric promise such as a usage quota appears across screens or states.
+- **Avoid** — Showing conflicting values or qualifying conditions, counting excluded activity, or implying an unavailable benefit is attainable. Avoid stale progress and treating an unknown value as zero or a confirmed result.
+- **Do** — Use the same eligibility rules and calculation across the journey. State applicable conditions near the claim, including region, account tier, exclusions, units, currency, or time period where relevant. Show progress or the amount remaining when the threshold is known and reachable. Recalculate when relevant inputs change, such as cart items, quantities, discounts, region, or currency. Explain any loss of eligibility. Label estimates and say what input is needed when a value is unknown. Keep rounding consistent where precision serves the same purpose. If precision differs, ensure the display and outcome still agree about whether the threshold was met. For example, keep the same qualifying spend and cart currency from offer to checkout. Use the same export limit, definition of a counted export, and reset period on a plan card and a usage screen.
+- **Verify** — Trace the claim from first mention to outcome. Compare conditions, eligibility, units, currency, and values under the same inputs. When there is a threshold, cross it in both directions. Check values that round to the threshold and include excluded items or activity where applicable. Change applicable inputs such as discounts, region, currency, account, or reset period. Check that the interface labels unknowns and updates any progress indicator. Confirm that the applied benefit or enforced limit matches the claim. For a spend offer, also check the final total.
 
 ## Checkout and billing
 

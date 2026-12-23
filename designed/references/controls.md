@@ -94,10 +94,11 @@
 
 ### HOVER-01 — Actions available across input methods
 
-- **When** — Controls are revealed when the pointer hovers over a card, list item, or toolbar.
+- **When** — Pointer hover reveals content or controls in a card, list item, or toolbar.
 - **Avoid** — Requiring a simulated first hover tap, hiding the main action on touch, or exposing invisible controls in the keyboard sequence.
 - **Do** — Keep essential actions visible or available from a persistent named trigger. Treat hover as an enhancement for devices that support it. Reveal relevant controls on keyboard focus as well, without repositioning the item. Verify access to the same actions via direct controls or an overflow menu on touch.
-- **Verify** — Use a coarse pointer, then a keyboard, then a mouse. Confirm that the first intentional tap works and no control disappears while it has focus.
+  - **Avatar stack** — If fanning out overlapping avatars helps distinguish people, expand within reserved space or in an overlay clear of nearby controls. Keep the pointer region stable so the expansion stays open as users move across it. Make names and any actions available from a focusable control that also works on touch.
+- **Verify** — Use a coarse pointer, then a keyboard, then a mouse. Confirm that the first intentional tap works and no control disappears while it has focus. For an avatar stack, move between expanded avatars and tab through any controls. Check names and actions with touch and check adjacent targets during expansion.
 
 ### SPLIT-01 — Resizing and reopening panes
 
@@ -111,14 +112,16 @@
 - **When** — A horizontal swipe reveals or invokes a row action.
 - **Avoid** — Firing an action during a tentative reveal, triggering actions during vertical scrolling, or assigning irreversible operations to an unconfirmed gesture.
 - **Do** — Use a short gesture to reveal labeled actions and a clearly signaled longer threshold only for safe or reversible actions. Commit on release. Keep direction consistent with the product and its platform. Make every action available from a visible control or menu. Supply undo after a reversible full swipe.
-- **Verify** — Scroll diagonally, release below the commit threshold, cross it then retreat, and commit deliberately. Check the equivalent menu action and undo.
+  - **Stretching actions** — An action surface can stretch as the row follows the finger to show how much is revealed. Keep labels readable, actions distinct, and the commit cue tied to the actual threshold. Snap to usable targets when the user leaves actions open. Close the reveal on cancellation.
+- **Verify** — Scroll diagonally, release below the commit threshold, cross it then retreat, and commit deliberately. Interrupt the gesture and verify no action fires. Check the label and target of each revealed action after release. Check the equivalent menu action and undo.
 
 ### DRAG-01 — Drop preview and equivalent actions
 
 - **When** — Users drag items to reorder, group, or move them.
 - **Avoid** — Making users guess the target, shifting the destination at release, or requiring drag as the only way to move an item.
 - **Do** — Signal pickup and show the intended destination before release. In ordered lists, indicate the insertion position and reserve space when it prevents a jump. Mark unavailable targets with a reason. Provide cancellation and a keyboard-accessible Move or reorder action. After a reversible move, offer undo with the item and destination identified.
-- **Verify** — Reorder a long list, move between groups, cancel, and attempt an invalid drop. Use the equivalent action by keyboard and confirm that ordering and focus stay correct.
+  - **Lift and insertion gap** — A lifted row can follow the pointer while a gap moves between valid insertion positions. Move the gap when the intended index changes and keep it stable while the pointer pauses. Commit only when the pointer releases over the valid position shown in the preview. On cancellation, restore the original order and focus.
+- **Verify** — Reorder a long list, move between groups, cancel, and attempt an invalid drop. If the gap moves, reverse direction across rows and pause near a boundary. Check that the drop matches the preview and a canceled drag restores the order. Use the equivalent action by keyboard and confirm that ordering and focus stay correct.
 
 ### REFRESH-01 — Pull threshold and stable results
 

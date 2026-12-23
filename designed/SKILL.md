@@ -19,10 +19,12 @@ Treat the phrases below as natural language requests. Follow the specified scope
 | `designed polish` | Use the visual review to propose local visual refinements or changes to a shared component or token. Preserve the existing structure. |
 | `designed accessibility` | Start at UX-09. Follow its relevant screen, component, and interaction checks through the task. |
 | `designed stress-test` | Start at UX-06 and SCREEN-02. Check applicable failure, recovery, and content or layout extremes. |
-| `designed consistency` | Start at SCREEN-13. Compare equivalent roles and states across available screens, components, and workflows. |
+| `designed consistency` | Start at SCREEN-13. Compare equivalent roles and states across available screens, components, and workflows. Use [PROMO-01](references/commerce.md#promo-01--consistent-conditions-and-numeric-promises) for eligibility conditions and numeric promises such as quotas. |
 | `designed verify` | Recheck existing findings using their original rules and conditions. Follow the read-only verification procedure below. |
 
 Use [Components](references/rules.md) for interface patterns such as forms, navigation, and tables. Use [Interactive controls](references/controls.md) for behavior such as filtering, editing, and gestures. Use [Workflows](references/workflows.md) for onboarding, sharing, and messaging. Use [Commerce](references/commerce.md) for discovery, product selection, carts, checkout, payments, and billing. Apply relevant rules to both task behavior and visual presentation. Judge a missing feature only when the evidence shows that the task requires it.
+
+For motion within scope, start with [SCREEN-08](references/screen.md#screen-08--motion-and-continuity) and check reduced motion. Use HOVER-01, SWIPE-01, or DRAG-01 for gestures and hover, GALLERY-01 for carousels, FEEDBACK-01 for notifications, and UX-05 for confirmed success.
 
 ## Establish product context
 
@@ -33,11 +35,12 @@ Use the brief, supplied materials, and observed interface to identify the audien
 | SaaS | First useful result, recurring workflow efficiency, roles, and reliable state across sessions. |
 | Ecommerce | Start with [Commerce](references/commerce.md). Trace product comparison, total cost, checkout recovery, and order confirmation. |
 | Finance | Amounts, units, and timing before commitment, plus clear transaction status and recovery. |
+| Dashboard or report | Start with [Dashboard metrics](references/rules.md#dashboard-metrics). Check the opening answer, comparison basis, and reconciliation across filters and supporting records. |
 | Mail | Fast triage and retrieval, saved drafts, clear recipients, and reliable send status. |
 | Landing page | A clear proposition, relevant proof, and an obvious next action. |
 | AI product | Clear capabilities, visible progress and uncertainty, review of outputs, and control over consequential actions. |
 
-Use conventions for the observed platform and input methods. On the web, check responsive layout, browser back, and keyboard navigation. On macOS, check menus, shortcuts, and window resizing. On iOS, check safe areas, the software keyboard, and navigation gestures. On Android, check system Back, touch targets, and layout with larger text.
+Use [Platform checks](references/platforms.md) to select the checks for the observed surface, window, and input methods. Apply Apple Human Interface Guidelines to native iOS, iPadOS, and macOS surfaces. Apply Android system conventions and Material 3 patterns to native Android surfaces. Use browser conventions for web content, including content inside an app shell. Report platform findings under the applicable existing rule IDs.
 
 ## Inspect and report
 
@@ -80,6 +83,10 @@ Use this sequence whenever visual review is in scope.
 | No visual changes | The inspected views support the task and no concrete visual problem remains. Say what works and keep any independent UX findings. |
 | Targeted polish | A local adjustment or a shared component or token can address the issue within the current layout. Name the affected instances. |
 | Structural redesign | The arrangement repeatedly obstructs the task across relevant states or widths and smaller fixes would leave the obstruction in place. Explain why and limit the proposal to the affected structure. |
+
+When a proposed After view is available, audit its render on its own at the intended delivery size. Check graphic anchors and shared label and action baselines with SCREEN-02. Check chart fidelity with DASH-08. Keep existing typefaces unless the brief calls for a change or legibility requires one (SCREEN-03). Use the applicable Anti-Slop checks to remove stacked separators, frames, and duplicated metadata where spacing and alignment already make the relationships clear. Keep treatments that support the task or product identity.
+
+Compare the proposal with the original for missing navigation, actions, or recovery paths using SCREEN-05 and UX-06. Record any checks that require a working interface.
 
 ## Verify
 

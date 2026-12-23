@@ -1,8 +1,14 @@
 # Designed
 
-Designed is a UI and UX review skill for Codex and Claude Code. Give it a task and a screen. It follows the user journey, inspects the layout and proposes fixes you can verify. You decide which changes to make.
+Designed is a UI and UX review skill for Codex and Claude Code. Give it a screen and a task. It follows the user journey, shows where the interface gets in the way and proposes fixes you can verify.
 
-**v0.1.0 · Public beta** · [Example audit](examples/README.md) · [Measurement tools](designed/references/measurements.md) · [Contributing](CONTRIBUTING.md)
+**v0.1.0 · Public beta** · [Install](#try-it-in-a-project) · [Four before-and-after examples](examples/README.md) · [Review modes](#choose-a-review)
+
+### Which gate should I walk to?
+
+![Before and after a gate change on the same boarding pass](examples/boarding.png)
+
+The flight moved from D8 to D12. The new pass puts the change beside the boarding time, where a passenger can find both at a glance. [See the review](examples/README.md#boarding-pass)
 
 ## Try it in a project
 
@@ -20,15 +26,36 @@ Start a new session in the target project. In Codex, select `$designed`. In Clau
 
 You can also attach a screenshot. It can establish visual evidence. Interaction, recovery and keyboard behavior need a working interface or other direct evidence.
 
-## What a review looks like
+## More before and after examples
 
-| Before | After |
+### Which uploads failed?
+
+![Before and after an upload batch with two failures](examples/queue.png)
+
+The original queue hides a row inside a tiny scroll area while half the panel sits empty. The revision shows all three files and explains which one to retry and which to replace. [See the recovery checks](examples/README.md#upload-queue)
+
+### How much did I keep this month?
+
+![Before and after a cash flow dashboard redesign with the same figures](examples/cashflow.png)
+
+The original dashboard gives three totals equal weight. The revision puts June’s net cash flow of $4,280 beside the comparison with May. [See the dashboard checks](examples/README.md#cash-flow)
+
+### Can I get back to my project in one click?
+
+| Before · Open the filter menu | After · Clear the filter |
 | --- | --- |
-| ![Project search with a hidden filter and faint empty state](examples/before.png) | ![Project search with the active filter and a clear recovery action](examples/after.png) |
+| ![The Archived filter is still active after one click](examples/before-step.png) | ![Atlas appears after one click and the query stays intact](examples/after-step.png) |
 
-In this [sample audit](examples/README.md), the first finding explains why a search appears to fail. The second measures the readability of the message. The proposed fix keeps the query and lets users clear the filter in one step.
+Both searches start with zero results for “Atlas”. The first click opens a menu on the left and reveals the missing project on the right. [Try both search flows and read the audit](examples/README.md#project-search)
+
+The first three comparisons are illustrative layouts with fictional data. The search example includes working HTML and keyboard checks.
+
+## What you get
 
 Designed numbers findings across **UX** and **UI**. Each finding includes severity, evidence, impact, a proposed change and a repeatable check. Coverage identifies tested states and gaps. After you approve specific items, ask the agent to implement them and verify the original findings.
+
+- [Platform checks](designed/references/platforms.md) cover browser interfaces and native apps on iOS, iPadOS, macOS, and Android across supported window sizes and input methods.
+- [Dashboard checks](designed/references/rules.md#dashboard-metrics) start with the reader's decision. They check comparable periods and definitions, then reconcile the headline figures with charts and detail records.
 
 ## Choose a review
 

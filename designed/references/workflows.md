@@ -1,6 +1,6 @@
 # Workflow checks
 
-Choose the sections that match the task. Use simulated failures, test accounts and sandbox transactions for checks that would change real data. Use [Commerce](commerce.md) for shopping, checkout, payments, and billing.
+Choose the sections that match the task. Use simulated failures, test accounts and sandbox transactions for checks that would change real data. Use [Commerce](commerce.md) for shopping, checkout, payments, and billing. For native navigation, modal presentation, permissions, and system pickers or sharing, also use [Platform checks](platforms.md).
 
 ## First use and interruptions
 
@@ -23,7 +23,8 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 - **When** — An action or ongoing condition needs a notification.
 - **Avoid** — A disappearing error that blocks progress, multiple alerts for one event or a toast over the next control.
 - **Do** — Place actionable failures beside the affected item. Keep service-wide conditions visible while relevant. Reserve a toast for a brief, nonblocking outcome. Announce it without moving focus, pause dismissal on hover or focus and group bursts. Keep critical actions available after the toast leaves.
-- **Verify** — Trigger several updates while typing and while using a screen reader. Check reading time, focus, reachability and recovery after dismissal.
+  - **Toast stack** — A compact stack can show the latest notice and a count. Use a labeled control to expand it and collapse it. Keep earlier notices reachable while relevant. If more notices arrive during expansion or reading, hold the current notice and its actions in position. Keep the expanded surface clear of the next task control.
+- **Verify** — Trigger several updates while typing and while using a screen reader. Check reading time, focus, reachability and recovery after dismissal. Send another burst while a stack is expanding and again while an earlier notice has focus. Check that new notices are accounted for and the user can finish reading or acting on the current one.
 
 ### FEEDBACK-02 — Reconcile an optimistic change
 
@@ -44,9 +45,9 @@ Choose the sections that match the task. Use simulated failures, test accounts a
 ### UPLOAD-02 — Recover one transfer at a time
 
 - **When** — Files transfer asynchronously or in batches.
-- **Avoid** — Restarting a successful batch after one failure or calling a transferred file ready while processing continues.
-- **Do** — Give each file a state, measured progress when available, and applicable cancel or retry actions. Keep a retrievable progress view during background work. Distinguish restarting from resuming. State when users must select a file again.
-- **Verify** — Interrupt one transfer near completion and cancel another. Retry only the failed item. Confirm successful items appear once and processing failures remain actionable.
+- **Avoid** — Transferring successful files again after a failure or calling a transferred file ready while processing continues.
+- **Do** — Give each file a state, measured progress when available, and applicable cancel or retry actions. Keep a retrievable progress view during background work and report the final result using LOAD-03. Offer retry or resume for a recoverable interruption. Explain when users need to select a file again, fix its format or size, or request access. Keep successful files available.
+- **Verify** — Complete one file, interrupt another near completion, and reject a third for a file restriction. Check the count and cause for each final outcome. Retry only the interrupted file and replace the rejected file. Confirm successful files appear once and the actions match the remaining failures.
 
 ### SHARE-01 — Link access and named recipients
 

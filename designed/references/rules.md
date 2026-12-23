@@ -84,63 +84,63 @@ Use **When** to choose a rule. Identify the concrete problem under **Avoid**, pr
 
 ## Dashboard metrics
 
-Choose the display by the question the dashboard must answer. For a current total, start with DASH-01. For change over time, consider a line chart (DASH-03). For a share of the whole, see DASH-06. Consider aligned bars to compare quantities across categories. For any chart, apply DASH-08 to its scale, legends, and values.
+Start every dashboard review with the opening view and scope checks in DASH-01. Follow the reader's question through change (DASH-02), history (DASH-03), goals (DASH-04), thresholds (DASH-05), or composition (DASH-06). Apply DASH-07 to the underlying calculations and DASH-08 to charts and tables. Include only views supported by the data and the decision. Mark calculations unverified when only a screenshot is available.
 
 ### DASH-01 — Current total
 
-- **When** — Users ask how many records or items exist now.
-- **Avoid** — Making a change arrow the focus or labeling a stale snapshot “Right now.”
-- **Do** — Lead with the current total for the selected scope. Use “Right now” only for current data. Show an “As of” date or time for a snapshot.
-- **Verify** — Match the value and freshness label to the data for the active filters. Confirm the UI distinguishes zero from unavailable data.
+- **When** — Users need a current total to make a decision or decide what to investigate.
+- **Avoid** — Giving every metric equal prominence, calling stale data “Right now,” or requiring a filter change to answer the main question.
+- **Do** — Identify the audience, decision, and next useful investigation. Lead with the answer and its population and period. Reserve headline cards for key measures. Put related comparisons together and open supporting records from the relevant view. Place filters at the scope they affect. Show the snapshot's “As of” date or time, and make stale data apparent.
+- **Verify** — Confirm the opening view answers the main question and makes the next investigation available. Change filters and reconcile the active population across cards, plots, drill-downs, and exports. Check that “All” clears its restriction and that zero, unavailable data, and stale data are distinguishable.
 
 ### DASH-02 — Comparison with a baseline
 
-- **When** — Users ask what changed compared with a prior period or another cohort.
-- **Avoid** — A bare percentage or arrow with no baseline. Avoid comparing unequal windows or confusing percent change with percentage-point change.
-- **Do** — Show the current value and name the baseline, such as “Change from last week.” Choose comparable windows or cohorts. Identify the change as a count, percent, or percentage points.
-- **Verify** — Recalculate the change using the same metric and scope. Check units and direction. Use an unavailable state for relative change when the baseline is missing or zero.
+- **When** — Users ask what changed compared with an earlier period, cohort, or benchmark.
+- **Avoid** — A bare arrow or percentage, unequal coverage, or comparisons between cohorts with different observation ages.
+- **Do** — Show the current value and name a meaningful baseline. Align definitions, units, windows, and coverage. Present material comparisons together. Label differences as counts, percentages, or percentage points. Use color for better or worse only when the objective makes that meaning clear.
+- **Verify** — Recalculate the change from unrounded values within the stated scope. Check the sign and unit. Mark relative change unavailable when the baseline is missing or zero.
 
 ### DASH-03 — Trend over time
 
-- **When** — Users ask how a metric has moved over time.
-- **Avoid** — Using a single aggregate or change to show a pattern. Avoid unlabeled time windows and treating missing points as zero.
-- **Do** — Show an ordered time series, such as a compact line chart. Label the interval and window, such as “Daily sessions” and “Last 30 days,” when they match the data. Show missing values as gaps.
-- **Verify** — Match the point order, values, and intervals to the data. Check that gaps and zeros remain distinct and the window is readable.
+- **When** — Users need to see how a measure changes over time.
+- **Avoid** — Replacing a history with one delta, filling gaps with zeros, or smoothing in ways that imply unobserved values.
+- **Do** — Plot observations in time order and label the interval and window. Show missing observations as gaps and mark incomplete periods. Use a sparkline only when its history adds context to the headline metric. Align its period with the metric or label the difference.
+- **Verify** — Compare endpoints and intermediate points with source timestamps, intervals, and values. Check that missing observations, partial periods, and true zeros remain distinguishable.
 
 ### DASH-04 — Progress toward a goal
 
-- **When** — Users ask how much of a time-bound goal is complete.
-- **Avoid** — Showing a percentage without a target or period. Avoid using progress alone to claim “On track.”
-- **Do** — Show the achieved value, target, and percentage reached. Label the goal period and include remaining time when known, such as “5 days left.” Consider a progress bar. Use “On track” only when a defined pace or forecast supports it.
-- **Verify** — Calculate the share with unrounded values for the same goal period. Check the deadline and any forecast claim. Test missing, reached, and exceeded targets.
+- **When** — Users need to see how much of a time-bound goal is complete.
+- **Avoid** — A percentage without a target or period, or an “On track” claim based solely on completion so far.
+- **Do** — Show the achieved value, target, share reached, and goal period. Include time remaining when known. Keep observed results, targets, and modeled outcomes distinct. Use “On track” only when a defined pace or forecast supports it.
+- **Verify** — Recalculate progress from unrounded values for the same goal period. Check the deadline and any forecast assumptions. Test missing, reached, and exceeded targets.
 
 ### DASH-05 — Threshold status
 
-- **When** — Users ask whether a metric meets a required level.
-- **Avoid** — Showing the value without the requirement or using color as the sole status indicator.
-- **Do** — Display the actual value, numeric requirement, and text status such as “Below target.” Consider a marker on a scale shared by the value and threshold.
-- **Verify** — Test values above, at, and below the threshold using the product's comparison rule. Confirm the units, marker, and status agree.
+- **When** — Users need to know whether a measure meets a required level.
+- **Avoid** — Hiding the numeric requirement or relying on color alone to convey status.
+- **Do** — Show the actual value, requirement, and a text status such as “Below target.” When a chart helps, place the value and threshold on the same scale.
+- **Verify** — Test values above, at, and below the requirement against its comparison rule. Confirm the units, marker, and status agree.
 
 ### DASH-06 — Status mix
 
-- **When** — Users ask how items are distributed across statuses.
-- **Avoid** — Showing only an overall count or using unlabeled color segments. Avoid a part-to-whole chart for overlapping groups.
-- **Do** — Show the total and each status count or share. Use labels such as “Open,” “In progress,” and “Closed.” Consider a segmented bar for mutually exclusive statuses that make up one total.
-- **Verify** — Reconcile counts or shares with the same filtered total. Check rounding, unknown statuses, and an empty total. Confirm all parts are understandable without color.
+- **When** — Users need to understand how records are distributed across statuses.
+- **Avoid** — Unlabeled segments or a part-to-whole chart for overlapping groups.
+- **Do** — Show the scoped total and label each status with a count or share. Consider a segmented bar when mutually exclusive statuses make up a whole. Use aligned bars when comparing individual quantities matters.
+- **Verify** — Reconcile the parts against the same filtered total and check unknown statuses, rounding, and empty populations. Confirm the labels identify all parts without color.
 
 ### DASH-07 — Definitions for unfamiliar metrics
 
-- **When** — Users need a definition to interpret a metric or abbreviation correctly.
-- **Avoid** — Leaving the term unexplained or offering a definition that appears only on pointer hover.
-- **Do** — Use plain language in the label where possible. Put essential context next to the value. For a brief supplemental definition, place a named information control next to the metric. Explain what the metric counts and, for a rate, what it is measured against.
-- **Verify** — Open the definition with keyboard and touch, and check hover where supported. Dismiss it and confirm the explanation matches the calculation and scope.
+- **When** — A calculation, abbreviation, or data limitation affects how users interpret a measure.
+- **Avoid** — Hover-only definitions, hidden denominators, or combining subgroup metrics that cannot be added.
+- **Do** — Explain an unfamiliar measure at first use. State the counted unit, included population, and denominator where relevant. Keep material uncertainty visible near the value and make source and method details accessible. Aggregate at the correct grain. Recompute rates from their numerators and denominators, and recount distinct records across overlapping groups.
+- **Verify** — Check the definition, source, and calculation against the active scope, including nulls and incomplete coverage. Open and dismiss any definition control with keyboard and touch, and check hover where supported.
 
 ### DASH-08 — Chart scales, series, and exact values
 
-- **When** — A chart encodes quantities or needs to support exact lookup as well as visual comparison.
-- **Avoid** — Unlabeled axes or units, truncated quantity bars, incompatible scales in comparable panels, or exact values available only on hover.
-- **Do** — Label the quantities, units, and intervals the chart uses. Start quantity bars at zero. Use consistent scales for charts intended for direct comparison. If a line chart uses a narrowed range to reveal variation, make the bounds clear. Identify series with direct labels where space allows or a clear legend. Pair color with another identifier such as a label, shape, or line pattern. Make exact values available through readable labels or an accessible data table. If using interactive details, make them available through keyboard and touch as well as pointer.
-- **Verify** — Compare plotted positions and displayed exact values with the underlying data for the active filters. Include zero, negative values, and outliers where applicable. Check that scales and series labels stay readable at target widths and that each series remains distinguishable without color. Retrieve an exact value with keyboard and touch, and confirm it is available to screen reader users.
+- **When** — Users need visual comparison, precise lookup, or records to investigate and act on.
+- **Avoid** — Duplicate summaries, truncated quantity bars, incompatible comparison scales, or exact values available only on hover.
+- **Do** — Use lines for trends and aligned bars for category comparisons. Use tables for identifying records, comparing exact values across fields, and taking action. Give each view a distinct job. Label series, units, and intervals. Start quantity bars at zero and use consistent scales for direct comparisons. Make narrowed line-chart bounds clear. Identify series with labels, shapes, or line patterns in addition to color. Provide exact values through readable labels, accessible details, or a table.
+- **Verify** — Match plotted positions and exact values to source data. Spot-check zero, negative values, outliers, and tick spacing where relevant. Check that interpolation preserves observed peaks and dips. Inspect the rendered chart at its narrowest supported width. Keep labels clear of lines, markers, and other labels. Identify series without color and retrieve exact values with keyboard, touch, and a screen reader.
 
 ## Multi-record editing
 
@@ -207,9 +207,9 @@ Choose the display by the question the dashboard must answer. For a current tota
 ### LOAD-03 — Trustworthy progress
 
 - **When** — An interface shows progress for work that takes a noticeable amount of time.
-- **Avoid** — Fabricating a percentage, rushing to near completion with no measured basis, or showing completion while work remains.
-- **Do** — Use measured work or steps when available. Otherwise, show an indeterminate state. If transitions in a measured indicator feel abrupt, consider easing each advance while keeping the reported progress accurate. Show the current stage if it helps users understand what remains. Display an estimated time only when it has a reliable basis. If progress stalls or fails, show the known status and offer recovery such as retry or cancel where the operation supports it.
-- **Verify** — Test a slow or stalled step and a failed operation. Confirm reported progress reflects known work and completion appears only after success.
+- **Avoid** — Inventing a percentage, showing a final result while work remains, or leaving progress visible after all items have reached an outcome.
+- **Do** — Use measured work or steps when available. Otherwise, show an indeterminate state. If transitions in a measured indicator feel abrupt, consider easing each advance while keeping the reported progress accurate. Show the current stage if it helps users understand what remains. Display an estimated time only when it has a reliable basis. If progress stalls or fails, show the known status and offer recovery such as retry or cancel where the operation supports it. Once a batch finishes, replace progress with a result summary. Give the total and counts by outcome, including failures and cancellations where applicable. Show an actionable cause for each affected item and offer recovery suited to that cause.
+- **Verify** — Test a slow or stalled step and a failed operation. In a mixed batch, finish a successful item while another is pending. Check that progress remains until the last outcome is known. Check that the final counts match the outcomes and recovery applies only to the intended items.
 
 ## Dashboard overview
 
@@ -305,7 +305,8 @@ Choose the display by the question the dashboard must answer. For a current tota
 - **When** — Users browse several photos or videos and may want to choose a particular view.
 - **Avoid** — Using identical dots as the only way to choose among media whose content matters, or using a gallery indicator that disagrees with the visible item.
 - **Do** — Consider labeled thumbnails that preview each item. Mark the selected thumbnail and distinguish videos with a play cue and an accessible label. Keep the selected item and thumbnail synchronized after swipes or other navigation. A position indicator can suit a short sequence when users only need to know where they are. If indicators are interactive, provide usable touch targets.
-- **Verify** — Select media by thumbnail, keyboard, and touch. Swipe between items where supported. Check that the current item stays clear, thumbnails remain reachable on narrow screens, and video plays only through its intended control.
+  - **Carousel emphasis** — The active card can stay sharp while neighboring cards shrink or soften. Keep selectable previews and their labels legible. Keep navigation targets stable as cards change size. Use an explicit selection cue that also works with static cards.
+- **Verify** — Select media by thumbnail, keyboard, and touch. Swipe between items where supported. Check that the current item stays clear, thumbnails remain reachable on narrow screens, and video plays only through its intended control. Change selection rapidly in both directions. Check that emphasis, selection indicators, and keyboard focus still identify the intended items.
 
 ## Form controls
 

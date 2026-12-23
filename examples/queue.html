@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovering from failed uploads · Designed</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #eff1f4;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #f2f4f0;
+  }
+  h1, h2, h3, p, ol { margin: 0; }
+  .board {
+    width: 960px;
+    height: 600px;
+    margin-inline: auto;
+    padding: 25px 38px 38px;
+    display: grid;
+    grid-template-columns: repeat(2, 424px);
+    gap: 36px;
+  }
+  .label {
+    height: 35px;
+    color: #626978;
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+  }
+  .revised .label { color: #16765c; }
+  .app {
+    height: 502px;
+    overflow: hidden;
+    border-radius: 16px;
+    box-shadow: 0 2px 4px #1c243314, 0 9px 24px #1c24331f;
+  }
+  .icon { width: 16px; height: 16px; flex: none; }
+  .legacy {
+    background: #22252b;
+    color: #d8dbe0;
+    font: 12px/1.35 Arial, sans-serif;
+  }
+  .old-header {
+    padding: 14px 16px;
+    background: #2b2e35;
+    border-bottom: 1px solid #3c4049;
+    color: #e7e9ee;
+    font-weight: bold;
+  }
+  .old-body {
+    height: 425px;
+    margin: 13px;
+    padding: 12px;
+    border: 1px solid #3b3f49;
+    border-radius: 4px;
+  }
+  .old-body h2 { font-size: 16px; margin-bottom: 13px; }
+  .old-box { border: 1px solid #444954; border-radius: 3px; padding: 9px; }
+  .old-title { font-size: 11px; color: #bfc3cb; margin-bottom: 6px; }
+  .old-overview {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    background: #25282f;
+    border: 1px solid #444954;
+    color: #b5bac3;
+    font-size: 10px;
+  }
+  .old-track {
+    width: 64px;
+    height: 5px;
+    background: #484c55;
+  }
+  .old-track::before {
+    content: "";
+    display: block;
+    width: 33.33%;
+    height: 100%;
+    background: #8d97ac;
+  }
+  .old-list-shell {
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid #444954;
+    background: #202329;
+  }
+  .old-files {
+    height: 80px;
+    overflow: auto;
+    list-style: none;
+    padding: 3px;
+    border: 1px solid #3c414b;
+    scrollbar-color: #626773 #2b2e36;
+    scrollbar-width: thin;
+  }
+  .old-file {
+    min-height: 32px;
+    display: grid;
+    grid-template-columns: 17px 91px 34px 1fr auto;
+    gap: 4px;
+    align-items: center;
+    padding: 3px;
+    background: #282b32;
+    border: 1px solid #41454f;
+    color: #aeb3bc;
+    font-size: 9px;
+  }
+  .old-file + .old-file { margin-top: 3px; }
+  .old-file .icon { width: 12px; height: 12px; }
+  .old-file b { color: #d3d5dc; font-weight: normal; }
+  .old-file .failure { color: #f28b8b; }
+  .old-action {
+    padding: 1px 4px;
+    border: 1px solid #545963;
+    border-radius: 2px;
+    background: #333740;
+    color: #c4c8d1;
+  }
+  .old-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+    font-size: 10px;
+  }
+  .old-toolbar .old-action { padding: 3px 7px; }
+  .old-footer { padding: 8px 0 0; color: #9a9faa; font-size: 10px; }
+
+  .studio {
+    --muted: #b7bcc6;
+    --accent: #c4d6ff;
+    padding: 27px 24px;
+    background: #25272c;
+  }
+  .studio-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .studio-title {
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 650;
+    letter-spacing: -.5px;
+  }
+  .destination {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .upload-summary {
+    margin-top: 30px;
+    color: #e2e5ec;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .files {
+    display: grid;
+    gap: 26px;
+    margin-top: 22px;
+    padding: 0;
+    list-style: none;
+  }
+  .file {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 66px;
+  }
+  .thumb { display: block; width: 64px; height: 52px; border-radius: 6px; }
+  .file-name {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 650;
+  }
+  .file-status {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .file-issue { color: #f1bcae; }
+  .file-done { color: #b1dbc6; }
+  .studio-action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 7px;
+    background: #343d4f;
+    color: var(--accent);
+    font: 600 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    white-space: nowrap;
+  }
+  .studio-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .studio-header .studio-action { background: #363a43; color: #e8ebf3; }
+  .file .studio-action { min-width: 99px; }
+  @media (max-width: 959px) {
+    .board {
+      width: min(100%, 460px);
+      height: auto;
+      padding: 25px 18px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 26px;
+    }
+    .old-file { grid-template-columns: 12px 76px 30px 1fr auto; }
+    .studio { height: auto; min-height: 478px; padding-inline: 17px; }
+  }
+  @media (max-width: 400px) {
+    .studio-title { font-size: 22px; }
+    .file { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; }
+    .thumb { width: 46px; height: 40px; }
+    .file-name { font-size: 14px; }
+    .file .studio-action { min-width: 0; padding-inline: 7px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="video" viewBox="0 0 16 16">
+      <rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <path d="m7 6 3 2-3 2z" fill="currentColor"/>
+    </symbol>
+    <linearGradient id="summit-sky" x2="0" y2="1">
+      <stop stop-color="#78949f"/><stop offset="1" stop-color="#e9c2a4"/>
+    </linearGradient>
+    <linearGradient id="tide-water" x2=".85" y2="1">
+      <stop stop-color="#126b67"/><stop offset="1" stop-color="#083537"/>
+    </linearGradient>
+    <linearGradient id="morning-sky" x2="0" y2="1">
+      <stop stop-color="#ab5153"/><stop offset=".87" stop-color="#fbc185"/>
+    </linearGradient>
+  </defs>
+</svg>
+<main class="board" aria-label="Before and after: recovering from failed uploads">
+  <section aria-labelledby="before-label">
+    <h2 class="label" id="before-label">BEFORE</h2>
+    <div class="app legacy">
+      <div class="old-header">Fieldwork</div>
+      <div class="old-body">
+        <h2>Upload queue</h2>
+        <div class="old-box">
+          <p class="old-title">Uploads</p>
+          <div class="old-overview"><span class="old-track" aria-hidden="true"></span>33% · 1 of 3 uploaded</div>
+          <div class="old-list-shell">
+            <ol class="old-files" aria-label="Files">
+              <li class="old-file">
+                <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
+                <b>ridgeline.mov</b><span>248 MB</span><span class="failure">Connection lost</span>
+                <span class="old-action">Retry</span>
+              </li>
+              <li class="old-file">
+                <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
+                <b>tidepool.avi</b><span>86 MB</span><span class="failure">Unsupported format</span>
+                <span class="old-action">Replace</span>
+              </li>
+              <li class="old-file">
+                <svg class="icon" aria-hidden="true"><use href="#video"/></svg>
+                <b>daybreak.mp4</b><span>124 MB</span><span>Uploaded</span>
+              </li>
+            </ol>
+          </div>
+          <div class="old-toolbar"><span class="old-action">Add files</span></div>
+        </div>
+        <p class="old-footer">Destination: Coastal Film</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="revised" aria-labelledby="after-label">
+    <h2 class="label" id="after-label">AFTER</h2>
+    <div class="app studio">
+      <header class="studio-header">
+        <div>
+          <h2 class="studio-title">Upload queue</h2>
+          <p class="destination">Coastal Film</p>
+        </div>
+        <button class="studio-action" type="button">
+          <span aria-hidden="true">+</span> Add files
+        </button>
+      </header>
+      <p class="upload-summary">1 uploaded, 2 failed</p>
+      <ol class="files" aria-label="Files">
+        <li class="file">
+          <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="54" height="41" fill="url(#summit-sky)"/>
+            <path d="M0 26 15 13l7 6L35 7l19 21v13H0Z" fill="#596b72"/>
+            <path d="m22 19 13-12 12 14-8-6-3 2-3-4-5 6z" fill="#d9ddd1"/>
+            <path d="m0 30 14-7 11 3 12-5 17 6v14H0Z" fill="#4d5750"/>
+            <path d="m0 35 15-4 12 3 12-6 15 3v10H0Z" fill="#25383b"/>
+            <path d="M0 40 15 37l12-3 7 3-9 4H0Z" fill="#8d9c93"/>
+            <path d="m42 41 6-7 6-2v9Z" fill="#1c2c30"/>
+          </svg>
+          <div>
+            <h3 class="file-name">ridgeline.mov</h3>
+            <p class="file-status file-issue" id="ridgeline-status">Connection lost</p>
+          </div>
+          <button class="studio-action" type="button" aria-label="Retry upload for ridgeline.mov"
+            aria-describedby="ridgeline-status">Retry upload</button>
+        </li>
+        <li class="file">
+          <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="54" height="41" fill="url(#tide-water)"/>
+            <path d="M54 7C45 19 34 14 30 26 25 37 18 34 14 41h40Z" fill="#65ada4"/>
+            <path d="M54 13C46 22 40 18 34 28s-10 9-14 13h34Z" fill="#c5d9c3"/>
+            <path d="M54 17c-8 7-14 6-18 14-2 4-6 8-9 10h27Z" fill="#b59975"/>
+            <path d="M54 22c-9 5-13 11-16 19h16Z" fill="#57584b"/>
+            <path d="M6 15c6-1 8-4 11-8m-4 23c6-3 9-5 11-11m11-8c5-1 8-5 9-8" fill="none" stroke="#89c8be" stroke-linecap="round" opacity=".55"/>
+            <path d="m0 35 6-2 5 1-2 4-6 2Z" fill="#3a4c43"/>
+          </svg>
+          <div>
+            <h3 class="file-name">tidepool.avi</h3>
+            <p class="file-status" id="tidepool-status">
+              <span class="file-issue">Unsupported format</span><br>
+              Use MP4 or MOV
+            </p>
+          </div>
+          <button class="studio-action" type="button" aria-label="Replace file tidepool.avi"
+            aria-describedby="tidepool-status">Replace file</button>
+        </li>
+        <li class="file">
+          <svg class="thumb" viewBox="0 0 54 41" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="54" height="41" fill="url(#morning-sky)"/>
+            <circle cx="35" cy="16" r="7" fill="#ffd79b"/>
+            <path d="M0 25c9 2 17-5 24-3s7 4 13 3c7-1 12-7 17-7v23H0Z" fill="#80525b"/>
+            <path d="M0 33c8 1 16-1 21-4s11 0 19 1 9-1 14-3v14H0Z" fill="#4f474e"/>
+            <path d="M0 38c11-4 22-3 31-1 9 2 17-1 23-3v7H0Z" fill="#303438"/>
+            <path d="M2 7h16M9 9h10M36 4h12" stroke="#f8a686" stroke-linecap="round" opacity=".6"/>
+          </svg>
+          <div>
+            <h3 class="file-name">daybreak.mp4</h3>
+            <p class="file-status file-done">Uploaded</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+</body>
+</html>
