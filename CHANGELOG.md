@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Ground screenshot and live reviews in product context and representative task scenarios. Check decision effort, visual hierarchy and interaction cues. Support optional heuristic scores tied to evidence from the inspected states.
+- Use a guided UI, UX and Anti-Slop review and an independent product designer review for routine screenshots. Reconcile and validate both outputs locally.
+- Group screenshot findings by their shared cause, captured state and affected elements. Prioritize task-critical visual hierarchy over local polish and require hierarchy fixes to change the competing cues.
+- Check what competes for attention, which material facts are visible at commitment and which missing cues affect the current task. Distinguish visible gaps in progress, undo, filter removal, link affordance, status ownership and chart decoding from runtime questions.
+- Surface significant UX risks after platform coverage. Give each risk its evidence, condition, conditional fix and verification check, and carry forward authorized merge conditions.
+- Check for missing capabilities and elements against the actual task, applicable states and existing alternatives. Add a separate blind product designer review alongside the guided audit and independent coverage review.
+
+- Record visible defects, potential task risks and runtime verification separately for each reviewed component. Preserve confirmed visible defects when runtime testing is blocked.
+- Route detected interface patterns to relevant rules, run distinct UI, UX and Anti-Slop passes, and record evidence for each verdict. Ask a fresh reviewer to check for missed issues and false positives.
+- Reconcile all candidates before reporting. Require counterevidence to withdraw confirmed defects, keep conditional recommendations for potential UX consequences, and check fixes against the original cause. Validate that every retained finding appears in the report.
+- Rank findings by task obstruction, credible consequences, supported exposure and evidence. Add concrete UI and UX checks for populated fields, large option lists, pending actions, action hierarchy, navigation and color cues.
+
 - Add checks for keyboard navigation and loading in trees, shared presence and editing locks, and workflow limits on boards.
 - Extend guidance for foldable layouts, asynchronous validation, date ranges, whole-card navigation, drag recovery, billing, media previews, and visual hierarchy.
 - Refine research recruitment and evidence checks. Separate demonstrated behavior from recording presentation when maintaining rules.

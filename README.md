@@ -60,7 +60,7 @@ The first three comparisons are illustrative layouts with fictional data. The se
 
 ## What you get
 
-Designed numbers findings across **UX** and **UI**. Each finding includes severity, evidence, impact, a proposed change and a repeatable check. Coverage identifies tested states and gaps. After you approve specific items, ask the agent to implement them and verify the original findings.
+Designed ranks findings by task impact, risk, and exposure. It numbers findings continuously across **UX** and **UI** and gives a combined priority order when needed. Each finding includes severity, evidence, impact, a proposed change and a repeatable check. Coverage identifies tested states and gaps. After you approve specific items, ask the agent to implement them and verify the original findings.
 
 - After the update check, every review runs [Platform Detection](designed/references/platforms.md#platform-detection). Designed checks the target in its actual runtime and reports tested surfaces, window sizes, and gaps. Hybrid apps require coverage of both the shell and embedded content when both are in scope.
 - [Dashboard checks](designed/references/rules.md#dashboard-metrics) start with the reader's decision. They check comparable periods and definitions, then reconcile the headline figures with charts and detail records.
@@ -88,7 +88,17 @@ The [skill](designed/SKILL.md) draws on 152 rules and 18 [Anti-Slop checks](desi
 
 ## Verify audit coverage
 
-In `quick`, `audit`, and `deep`, Designed inventories the agreed scope and records planned checks before inspecting the interface. It then records what it observed, what it could not verify, and why some checks do not apply. A [local validator](designed/scripts/validate-audit.py) compares those results against the planned screens, states and rule groups. Deep audits include a separate reviewer who checks the inventory and evidence.
+Designed identifies the platform, components and states before selecting rules. [Component triggers](designed/references/passes.md#component-triggers) identify which states and behaviors to inspect, such as populated inputs and long option lists. In `quick`, `audit`, and `deep`, it plans and runs separate UI, UX and Anti-Slop passes. Each applicable check records a Passed, Failed or Unverified verdict with its evidence or the reason it could not run. A [local validator](designed/scripts/validate-audit.py) compares those results against the plan.
+
+For each reviewed component, Designed records the visible defect or observation status, any conditional task risk, and the runtime test and its result or blocker. The [component evidence](designed/references/passes.md#component-evidence) stays visible when runtime access is missing.
+
+For a [routine screenshot review](designed/references/screenshot-review.md), one guided review checks UI, UX and Anti-Slop. A fresh product designer reviews the original captures and user task independently. The local combiner preserves both inventories and groups findings with the same evidenced cause. It prioritizes visual hierarchy problems that impair the primary task and flags proposals that leave competing visual treatments in place.
+
+Designed uses the product brief and available evidence to choose task scenarios, such as first use, repeated work or keyboard-only access. It checks what users must compare or remember at each decision. When requested, it reports [heuristic scores](designed/references/passes.md#heuristic-scores-on-request) with evidence and identifies unverified criteria.
+
+For wider audits, the [independent coverage reviewer](designed/references/passes.md#independent-review) checks omissions and false positives. A separate [product designer review](designed/references/passes.md#product-designer-review) walks the task and looks for friction, missing support and workable alternatives. The report identifies any fallback self-review. Deep audits require independent coverage review for complete coverage.
+
+Before delivering new findings, Designed records each candidate and validates that every retained finding appears in the report. It requires specific counterevidence to remove a confirmed defect. [Significant UX risks](designed/references/passes.md#significant-ux-risks) appear near the top with the potential consequence, condition, proposed fix and verification check. See [Reconcile](designed/references/passes.md#reconcile).
 
 The coverage summary marks missing checks as **PARTIAL**. **COMPLETE** describes coverage of the declared scope and can include findings. After fixes, Designed runs the original checks again and records their new results. See the [coverage procedure](designed/references/audit.md).
 

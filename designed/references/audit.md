@@ -4,7 +4,7 @@ Use this process for `designed quick`, `designed audit`, and `designed deep`. Ke
 
 ## 1. Choose the depth and inventory the scope
 
-Run [Platform Detection](platforms.md#platform-detection). Record the platform and inspected layers. Identify the user tasks, applicable roles and environments, and boundaries of the requested audit.
+Follow the [required preflight](passes.md#preflight). Record the platform and inspected layers. Identify the user tasks, applicable roles and environments, and boundaries of the requested audit.
 
 | Mode | Inventory and test depth |
 |---|---|
@@ -18,7 +18,7 @@ Cross-check the inventory before testing. When a later pass reveals an in-scope 
 
 ## 2. Plan the checks
 
-Map each inventory entry to the [state coverage procedure](states.md), with checks for the relevant component, journey step, state or transition, viewport or window size, and input method. Include meaningful failures and recovery paths. An in-scope state that is difficult to reach stays in the plan. Include test data, role, platform layer, and other conditions in the description where they affect the result. Group equivalent instances only when the same behavior and render justify sampling.
+Map each inventory entry to the [review passes](passes.md) and [state coverage procedure](states.md). Plan checks for the relevant component, journey step, state or transition, viewport or window size, and input method. Include meaningful failures and recovery paths. Keep hard-to-reach conditions in scope. Include test data, role, platform layer, and other conditions where they affect the result. Use separate rows when checks need distinct evidence or can have different verdicts. Sample equivalent instances only when they share the relevant behavior and render.
 
 Assign each row a stable ID and a group. Use these group keys.
 
@@ -31,18 +31,20 @@ Assign each row a stable ID and a group. Use these group keys.
 
 Plan a row for each base group on each screen. The base groups are `platform`, `inventory`, `ui`, `ux`, `states`, and `anti-slop`. For `audit` and `deep`, include the five specialized groups on each screen and a row for each [Anti-Slop checklist item](anti-slop.md). Keep a separate row for a checklist item even if it shares evidence with other items. Record why an inapplicable specialized group or checklist item cannot affect the screen.
 
-Plan relevant rule IDs from the rulebooks for each check. Platform, inventory and measurement rows may use an empty rule list. Each Anti-Slop row needs one checklist ID and may also list its canonical rule. The other groups need at least one canonical rule per row. Use the corresponding canonical rule for an Anti-Slop finding. For `deep`, account for every canonical rule in a planned check or a reasoned exclusion. Group exclusions only when the same reason applies throughout the requested scope. Keep applicable rules with inaccessible conditions in the checks.
+Plan UX checks for [capabilities or elements the task may require](passes.md#missing-capabilities-and-elements) when they are absent from the observed inventory. Include the needed role, state and alternative routes. Use an unverified result if the evidence cannot establish the need or show whether an alternative works.
+
+Select relevant rule IDs using the [routing catalog](passes.md#preflight). Platform, inventory and measurement rows may use an empty rule list. Each Anti-Slop row needs one checklist ID and may also list its canonical rule. The other groups need at least one canonical rule per row. Use the corresponding canonical rule for an Anti-Slop finding. For `deep`, account for every canonical rule in a planned check or a reasoned exclusion. When ruling out a family, inspect headings and applicability conditions. Read the full rule body for applicable checks. Group exclusions only when the same reason applies throughout the requested scope. Keep applicable rules with inaccessible conditions in the checks.
 
 ## 3. Execute and record evidence
 
-Run each check under its planned conditions with authorized environments, accounts and data. Use [Measurements](measurements.md) where supported and confirm signals in context. Capture enough evidence to repeat the check. Use an artifact locator, route, screen label, fixture name or action trace and a specific observation. Record the condition and result. A journey transition needs an observed trigger and outcome. An image establishes what it depicts. Use redacted evidence and paths appropriate to the current audience. Apply [UX research and evidence](research.md) to distinguish direct observations and reproduced behavior from hypotheses and research needs.
+Run the [UI](passes.md#ui), [UX](passes.md#ux), and [Anti-Slop](passes.md#anti-slop) passes separately under planned conditions with authorized environments, accounts and data. Use [Measurements](measurements.md) where supported and confirm signals in context. Capture enough evidence to repeat each check. Use an artifact locator, route, screen label, fixture name or action trace and a specific observation. Record the condition and result. A journey transition needs an observed trigger and outcome. An image establishes what it depicts. Use redacted evidence and paths appropriate to the current audience. Apply [UX research and evidence](research.md) to distinguish direct observations and reproduced behavior from hypotheses and research needs.
 
-| Result | Required evidence or reason |
-|---|---|
-| `checked` | Evidence of the action or inspection and the observed result. |
-| `issue` | Evidence of the observed problem and its numbered finding. |
-| `unverified` | The reason the check could not be verified, such as missing runtime, data, access or tools. |
-| `na` | A specific reason the case cannot apply within scope. |
+| Verdict | JSON status | Required evidence or reason |
+|---|---|---|
+| Passed | `checked` | Evidence of the observed result that satisfies the check. |
+| Failed | `issue` | Evidence of the observed problem and its numbered finding. |
+| Unverified | `unverified` | The reason the check could not be verified, such as missing runtime, data, access or tools. |
+| Not applicable | `na` | A specific reason the case cannot apply within scope. |
 
 Each base group needs observed coverage on each screen. Use the focused `designed ui` mode when the user asks for a visual-only review. A screenshot-only audit may have unverified journey checks.
 
@@ -56,9 +58,13 @@ Use a JSON report with an `author` and a `results` array. Reference the planned 
 
 ### Independent review
 
-For `deep`, ask a separate reviewer to inspect the authorized scope. Share the scope and available discovery sources first so the reviewer can form an independent inventory. Then have them compare the audit inventory, check applicability and exclusions, and examine evidence for required and high-risk cases. Record overlooked screens, states, rule groups, contradictory evidence, and missing rechecks. Keep unresolved omissions in the report. Add confirmed omissions to the plan and recheck them before seeking a new review. Use separate review capacity only where authorized and available. If no independent reviewer can participate, report the gap and keep the audit partial.
+For a [routine screenshot review](screenshot-review.md), use the guided and independent product designer passes followed by local reconciliation. Keep coverage gaps in the report. Apply the wider coverage review below when the audit calls for it.
+
+Follow the [independent review](passes.md#independent-review) and [reconciliation](passes.md#reconcile) procedures. In the comparison phase, check inventory, applicability and exclusions, and the evidence for required and high-risk cases. Keep unresolved omissions and disputed checks in the report. In `deep`, add and test confirmed omissions before requesting a re-review. If no independent reviewer can participate, record the self-review and keep `deep` coverage partial.
 
 Record the `review` object with the independent `reviewer` identifier, the `evidence` of what they reviewed, and a `missing` array of unresolved items. The reviewer must be distinct from the report author.
+
+Run the separate [product designer review](passes.md#product-designer-review) and report its evidence or fallback in the written audit. Include confirmed omissions and unresolved in-scope checks in the plan and coverage report.
 
 ### Verification after edits
 
@@ -75,5 +81,9 @@ python3 /path/to/designed/scripts/validate-audit.py plan.json report.json
 Use the JSON output fields `status`, `coverage`, and `problems`. `COMPLETE` exits 0 and means the required checks have coverage against the declared plan. `PARTIAL` exits 1 and names coverage gaps. `INVALID` exits 2 and means the validator could not evaluate the report. Fix data errors and rerun. If validation cannot run, report the gap and keep the audit partial.
 
 Give the user the mode, scope, platform and validator status. Summarize checked versus applicable screens, components, UI states, UX journeys, Anti-Slop items, tested sizes, and fix rechecks where in scope. Compute counts from distinct planned items at the stated level and identify any deliberate sampling. Use the validator counts for the dimensions it reports. Keep the [state coverage tables](states.md#report-coverage), proposed findings and outstanding validation gaps visible. A finding counts as covered when the evidence confirms it. An excluded case does not contribute to the applicable denominator.
+
+Before delivery, run the [lost-finding validator](passes.md#validate-the-reconciled-report) on the written report as well. Keep the displayed finding number used by the coverage report and the stable candidate ID together in each retained heading.
+
+Surface the [significant UX risks](passes.md#significant-ux-risks) after platform coverage in the written audit and user-facing summary. State each risk's unresolved condition and verification check. Keep confirmed defects in their numbered findings.
 
 The validator checks the supplied inventory, rule coverage, report structure and evidence fields. Claims about which screens exist and what happened at runtime depend on the discovery sources and the underlying evidence. Use independent review to check the plan against those sources and spot gaps that the validator cannot see.
