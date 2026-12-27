@@ -320,6 +320,8 @@
   const repeatedFrames = [];
   const redundantSeparation = [];
   const accentEdges = [];
+  const nestedFrames = [];
+  const redundantSelection = [];
   const componentOverflow = [];
   const buttonSizeOutliers = [];
   const iconTextAlignment = [];
@@ -408,31 +410,40 @@
       parseFloat(css["border" + side + "Width"]) > 0 && border?.[3] > 0 &&
       (!behind || colorDelta(border, behind) >= 8);
   });
-  const shadowLayers = value => value.match(/(?:[^(),]|\([^)]*\))+/g) || [];
-  const outerShadowCount = value => shadowLayers(value).filter(shadow => {
+  const shadowLayers = value => (value.match(/(?:[^(),]|\([^)]*\))+/g) || []).flatMap(shadow => {
     const paint = shadow.match(/rgba?\([^)]*\)/)?.[0];
-    return paint && color(paint)?.[3] >= 0.08 && !/\binset\b/.test(shadow) &&
-      (shadow.replace(paint, "").match(/-?[\d.]+px/g) || []).some(length => Math.abs(parseFloat(length)) >= 1);
-  }).length;
+    const rgba = paint && color(paint);
+    if (!rgba) return [];
+    const [x, y, blur = 0, spread = 0] = (shadow.replace(paint, "").match(/-?[\d.]+px/g) || []).map(parseFloat);
+    return [{ rgba, x, y, blur, spread, inset: /\binset\b/.test(shadow) }];
+  });
+  const outerShadowCount = value => shadowLayers(value).filter(({ rgba, x, y, blur, inset }) =>
+    rgba[3] >= 0.08 && !inset && Math.max(Math.abs(x), Math.abs(y), blur) >= 1).length;
   const selectedSelector = '[aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""])';
   const cardSelector = 'article, [role~=article], [class~=card]';
   const alertSelector = '[role~=alert], [class~=alert]';
   const forcedColors = window.matchMedia("(forced-colors: active)").matches;
   const accentPaint = (paint, behind) => paint?.[3] > 0 && (!behind || colorDelta(paint, behind) >= 8);
   const narrowEdge = thickness => thickness > 0 && thickness <= 6;
-  const inspectAccentEdges = ({ element, css, rect, ancestors }) => {
-    if (accentEdges.length >= reviewLimit || forcedColors) return;
-    const kind = element.matches(selectedSelector) ? "selected" :
-      element.matches(alertSelector) ? "alert" : element.matches(cardSelector) ? "card" : null;
-    if (!kind || rect.width < 24 || rect.height < 12 || element.matches(":focus-within") ||
-        ancestors.some(node => blockEffects(style(node)) || transformed(style(node))) ||
-        css.backgroundImage !== "none" || css.borderImageSource !== "none") return;
-    const verticalOnly = kind === "selected";
-    const allowed = side => !verticalOnly || side === "Left" || side === "Right";
+  const pixelValue = value => /^-?[\d.]+px$/.test(value) ? parseFloat(value) : NaN;
+  const measurablePaint = ({ element, css, ancestors }) =>
+    element.namespaceURI === "http://www.w3.org/1999/xhtml" && !element.matches(":focus-within") &&
+    !ancestors.some(node => blockEffects(style(node)) || transformed(style(node))) &&
+    css.backgroundImage === "none" && css.borderImageSource === "none";
+  const fullyVisibleBox = (element, rect) => {
+    const box = clippedVisibleBox(element);
+    return box && box.width >= rect.width - tolerance && box.height >= rect.height - tolerance;
+  };
+  const separationPaint = ({ element, css }) => {
     const behind = backdrop(element);
     const fill = color(css.backgroundColor);
     const surface = fill?.[3] === 1 ? fill : behind;
     const borders = paintedBorders(css, css.backgroundClip === "border-box" ? surface : behind);
+    return { behind, fill, surface, borders, fillDelta: round(colorDelta(fill, behind)) };
+  };
+  const inspectEdgePaint = (entry, kind, { surface, borders }) => {
+    const { element, css, rect } = entry;
+    const allowed = side => kind !== "selected" || side === "Left" || side === "Right";
     const cues = [];
     for (const side of borders) {
       const thickness = parseFloat(css["border" + side + "Width"]);
@@ -443,51 +454,85 @@
         cues.push({ source: "border", side: side.toLowerCase(), thickness });
       }
     }
-    for (const shadow of shadowLayers(css.boxShadow)) {
-      const paint = shadow.match(/rgba?\([^)]*\)/)?.[0];
-      if (!paint || !/\binset\b/.test(shadow) || !accentPaint(color(paint), surface)) continue;
-      const [x, y, blur = 0, spread = 0] = (shadow.replace(paint, "").match(/-?[\d.]+px/g) || []).map(parseFloat);
-      if (blur || spread || Boolean(x) === Boolean(y)) continue;
+    for (const { rgba, x, y, blur, spread, inset } of shadowLayers(css.boxShadow)) {
+      if (!inset || blur || spread || Boolean(x) === Boolean(y) || !accentPaint(rgba, surface)) continue;
       const side = x > 0 ? "Left" : x < 0 ? "Right" : y > 0 ? "Top" : "Bottom";
       const thickness = Math.abs(x || y);
       if (allowed(side) && narrowEdge(thickness)) cues.push({ source: "inset-shadow", side: side.toLowerCase(), thickness });
     }
-    const positioned = css.position !== "static";
-    if (positioned && hasGeneratedContent(element)) {
+    if (css.position !== "static" && hasGeneratedContent(element)) {
       for (const source of ["::before", "::after"]) {
         const pseudo = getComputedStyle(element, source);
-        // A painted, empty strip anchored to a nearby edge of this element.
+        // A painted strip anchored to exactly one nearby edge of its containing box.
         if (pseudo.content !== '""' || pseudo.position !== "absolute" || pseudo.display === "none" ||
             pseudo.visibility !== "visible" || blockEffects(pseudo) || transformed(pseudo) ||
-            !accentPaint(color(pseudo.backgroundColor), surface)) continue;
-        for (const side of sides) {
-          if (!allowed(side)) continue;
+            pseudo.backgroundImage !== "none" || pseudo.borderImageSource !== "none") continue;
+        const background = color(pseudo.backgroundColor);
+        const filled = accentPaint(background, surface);
+        const borderSides = sides.filter(side => parseFloat(pseudo["border" + side + "Width"]) > 0);
+        const borderSide = borderSides[0];
+        const singleBorder = background?.[3] === 0 && borderSides.length === 1 && paintedBorders(pseudo, surface).includes(borderSide);
+        if (!filled && !singleBorder) continue;
+        const plausibleEdges = sides.flatMap(side => {
+          if (!allowed(side) || (singleBorder && side !== borderSide)) return [];
           const vertical = side === "Left" || side === "Right";
-          const thickness = parseFloat(vertical ? pseudo.width : pseudo.height);
-          const length = parseFloat(vertical ? pseudo.height : pseudo.width);
-          const offset = parseFloat(pseudo[side.toLowerCase()]);
-          if (narrowEdge(thickness) && length >= (vertical ? rect.height : rect.width) / 2 &&
-              offset >= -tolerance && offset <= 4) {
-            cues.push({ source, side: side.toLowerCase(), thickness });
-          }
-        }
+          const boxLength = vertical ? rect.height : rect.width;
+          const thickness = pixelValue(singleBorder ? pseudo["border" + side + "Width"] :
+            vertical ? pseudo.width : pseudo.height);
+          const length = pixelValue(vertical ? pseudo.height : pseudo.width);
+          const offset = pixelValue(pseudo[side.toLowerCase()]);
+          const uncountedPaint = filled && pseudo.boxSizing !== "border-box" &&
+            (vertical ? ["Left", "Right"] : ["Top", "Bottom"]).some(edge =>
+              parseFloat(pseudo["padding" + edge]) || parseFloat(pseudo["border" + edge + "Width"]));
+          if (!narrowEdge(thickness) || !Number.isFinite(length) || length < boxLength / 2 ||
+              length > boxLength + tolerance || !(offset >= -tolerance && offset <= 4) || uncountedPaint) return [];
+          const start = pixelValue(vertical ? pseudo.top : pseudo.left);
+          const end = pixelValue(vertical ? pseudo.bottom : pseudo.right);
+          const crossOffset = Number.isFinite(start) ? start : end;
+          return crossOffset >= -tolerance && crossOffset + length <= boxLength + tolerance ?
+            [{ source, side: side.toLowerCase(), thickness }] : [];
+        });
+        if (plausibleEdges.length === 1) cues.push(plausibleEdges[0]);
       }
     }
-    if (cues.length) accentEdges.push({
-      selector: path(element), kind, cues,
-      borderSideCount: borders.length, fillDelta: round(colorDelta(fill, behind))
-    });
+    return cues;
   };
-  const inspectSeparation = ({ element, css, rect, ancestors }) => {
-    if (element === root || element === document.body || !element.parentElement ||
-        element.namespaceURI !== "http://www.w3.org/1999/xhtml" || element.matches(":focus-within") ||
-        ancestors.some(node => blockEffects(style(node))) || css.backgroundImage !== "none" ||
-        css.borderImageSource !== "none" || rect.width <= 0 || rect.height <= 0) return null;
-    const behind = backdrop(element);
-    const fill = color(css.backgroundColor);
-    const borderBackdrop = css.backgroundClip === "border-box" && fill?.[3] === 1 ? fill : behind;
-    const borders = paintedBorders(css, borderBackdrop);
-    const fillDelta = colorDelta(fill, behind);
+  const measurableEdgePaint = entry => {
+    const { element, rect } = entry;
+    return !forcedColors && rect.width >= 24 && rect.height >= 12 &&
+      measurablePaint(entry) && element.getClientRects().length === 1 && fullyVisibleBox(element, rect);
+  };
+  const selectionPeer = (element, peer, state) =>
+    peer.localName === element.localName && peer.getAttribute("role") === element.getAttribute("role") &&
+    peer.getAttribute(state) === "false" && !peer.matches(selectedSelector) &&
+    peer.matches(':disabled, [aria-disabled="true"]') === element.matches(':disabled, [aria-disabled="true"]');
+  const selectionState = element => {
+    if (element.getAttribute("aria-selected") === "true") return "aria-selected";
+    if (element.matches(selectedSelector)) return "aria-current";
+    if (element.matches('button[aria-pressed="true"], [role~=button][aria-pressed="true"]') &&
+        reviewChildren.get(element.parentElement)?.some(({ element: peer }) => selectionPeer(element, peer, "aria-pressed"))) {
+      return "aria-pressed";
+    }
+    return null;
+  };
+  const inspectAccentEdges = entry => {
+    const { element } = entry;
+    const state = selectionState(element);
+    const kind = state ? "selected" :
+      element.matches(alertSelector) ? "alert" : element.matches(cardSelector + ", [data-card]") ? "card" : null;
+    if (!kind || !measurableEdgePaint(entry)) return;
+    const paint = separationPaint(entry);
+    const cues = inspectEdgePaint(entry, kind, paint);
+    if (cues.length && accentEdges.length < reviewLimit) accentEdges.push({
+      selector: path(element), kind, cues, borderSideCount: paint.borders.length, fillDelta: paint.fillDelta
+    });
+    return state ? { ...paint, state, cues } : null;
+  };
+  const inspectSeparation = entry => {
+    const { element, css, rect, ancestors } = entry;
+    if (forcedColors || element === root || element === document.body || !element.parentElement ||
+        !measurablePaint(entry) || rect.width <= 0 || rect.height <= 0) return null;
+    const { borders, fillDelta } = separationPaint(entry);
     const horizontalRule = rect.height <= 3 && (borders.includes("Top") || borders.includes("Bottom") || fillDelta >= 8);
     const horizontalEdge = borders.length === 1 && ["Top", "Bottom"].includes(borders[0]);
     const divider = rect.width >= 24 && rect.width >= element.parentElement.clientWidth * 0.7 &&
@@ -508,6 +553,20 @@
   const seen = new WeakSet();
   const range = document.createRange();
   const headingWrap = [];
+  const mobileMetadataReadability = [];
+  const metadataTokens = /(?:^|\W)(metadata|meta|timestamp|duration|caption|hint|helper|unit|count|secondary|muted)(?:\W|$)/i;
+  const metadataRole = ancestors => {
+    for (const node of ancestors.slice(0, 4)) {
+      if (node.matches("time")) return "timestamp";
+      if (node.matches("figcaption, caption")) return "caption";
+      if (node.matches("small")) return "small-print";
+      if (node.matches("[data-metadata]")) return "metadata";
+      const tokens = (node.getAttribute("class") || "").replace(/([a-z])([A-Z])/g, "$1-$2").replace(/_/g, "-");
+      const matched = metadataTokens.exec(tokens)?.[1].toLowerCase();
+      if (matched) return matched;
+    }
+    return null;
+  };
   const graphemes = new Intl.Segmenter("und", { granularity: "grapheme" });
   const inspectHeading = (heading, css, ancestors) => {
     if (css.writingMode !== "horizontal-tb" || css.display.includes("flex") || css.display.includes("grid") ||
@@ -709,6 +768,24 @@
         flags
       };
       measurements.push(measurement);
+      if (innerWidth <= 480 && text && !isControl && mobileMetadataReadability.length < reviewLimit &&
+          !element.closest("[aria-hidden=true], [inert]") && clippedVisibleBox(element)) {
+        const role = metadataRole(ancestors);
+        if (role) {
+          const fontSize = parseFloat(text.fontSize);
+          const leading = parseFloat(text.lineHeight);
+          const lineHeight = Number.isFinite(leading) ? leading : null;
+          const signals = [];
+          if (fontSize < 12) signals.push("compact-font");
+          if (lines > 1 && lineHeight !== null && lineHeight < fontSize * 1.2) signals.push("tight-leading");
+          if (clippedX || clippedY || ellipsis) signals.push("possible-clipping");
+          if (flags.includes("low-text-contrast")) signals.push("low-text-contrast");
+          if (signals.length) mobileMetadataReadability.push({
+            selector: measurement.selector, role, fontSize, lineHeight, lines,
+            contrast: text.contrast, rect: measurement.rect, signals
+          });
+        }
+      }
       if (control && !control.disabled && control.pointerEvents) {
         const labelFor = element.matches("label") ? element.control : null;
         controls.push({ element, rect, measurement, labelFor });
@@ -2651,7 +2728,78 @@
     });
   };
 
+  const frameBoundarySelector = 'dialog, [role~=dialog], [aria-modal=true], fieldset, table, nav, [role~=navigation], [popover]';
+  const inspectNestedFrames = (entry, separation) => {
+    if (nestedFrames.length === reviewLimit) return;
+    const { element, rect, ancestors } = entry;
+    if (element.matches(frameBoundarySelector) || !fullyVisibleBox(element, rect) || element.getClientRects().length !== 1) return;
+    // Cross one layout wrapper. Wider gaps and partial-width children are independent surfaces.
+    for (const outer of ancestors.slice(1, 3)) {
+      if (outer.matches(frameBoundarySelector)) return;
+      if (!separation.get(outer)?.frame) continue;
+      const { rect: outerRect } = reviewEntries.get(outer);
+      if (!fullyVisibleBox(outer, outerRect) || outer.getClientRects().length !== 1 ||
+          rect.width < outerRect.width * 0.7 || rect.height < outerRect.height * 0.7) return;
+      const inset = {
+        top: round(rect.top - outerRect.top),
+        right: round(outerRect.right - rect.right),
+        bottom: round(outerRect.bottom - rect.bottom),
+        left: round(rect.left - outerRect.left)
+      };
+      if (Object.values(inset).every(gap => gap >= 1 && gap <= 24)) {
+        nestedFrames.push({ outerSelector: path(outer), innerSelector: path(element), inset });
+      }
+      return;
+    }
+  };
+  const selectionFill = ({ fill, behind }) => {
+    if (fill?.[3] === 1) return fill;
+    if (!fill || !behind) return null;
+    return [...behind.slice(0, 3).map((channel, index) => channel + (fill[index] - channel) * fill[3]), 1];
+  };
+  const selectionIndicators = item => {
+    if (incompleteSubtree.has(item)) return [];
+    return (reviewChildren.get(item) || []).filter(({ element, css, rect }) => {
+      if (!element.matches('[aria-hidden="true"]') || rect.width < 2 || rect.width > 28 ||
+          rect.height < 2 || rect.height > 28 || blockEffects(css) || transformed(css) ||
+          !fullyVisibleBox(element, rect)) return false;
+      const checkmark = /^\s*[✓✔]\s*$/u.test(element.textContent);
+      const explicitPainted = element.matches("[data-selection-indicator]") &&
+        (element.matches("svg, img") || element.querySelector("svg, img") || element.textContent.trim() ||
+          color(css.backgroundColor)?.[3] > 0);
+      return checkmark || explicitPainted;
+    });
+  };
+  const inspectRedundantSelection = (selection, children, selectedPaint) => {
+    if (redundantSelection.length === reviewLimit) return;
+    const { element, rect } = selection;
+    const comparison = children.find(other =>
+      selectionPeer(element, other.element, selectedPaint.state) &&
+      Math.abs(other.rect.width - rect.width) <= Math.max(4, rect.width * 0.1) &&
+      Math.abs(other.rect.height - rect.height) <= Math.max(4, rect.height * 0.1) &&
+      measurableEdgePaint(other));
+    if (!comparison) return;
+    const peerPaint = separationPaint(comparison);
+    const fillDelta = round(colorDelta(selectionFill(selectedPaint), selectionFill(peerPaint)));
+    const borderSideCount = selectedPaint.borders.length;
+    const peerEdges = inspectEdgePaint(comparison, "selected", peerPaint);
+    const edges = selectedPaint.cues.filter(cue => !peerEdges.some(peer => peer.side === cue.side));
+    const indicators = selectionIndicators(element);
+    const indicatorSelector = indicators.length === 1 && !incompleteSubtree.has(comparison.element) &&
+      !selectionIndicators(comparison.element).length ? path(indicators[0].element) : null;
+    const cues = [];
+    if (fillDelta >= 8) cues.push("fill");
+    if (borderSideCount === 4 && peerPaint.borders.length < 4) cues.push("frame");
+    // A distinct side of a frame belongs to that same border treatment.
+    if (edges.some(cue => cue.source !== "border" || !cues.includes("frame"))) cues.push("rail");
+    if (indicatorSelector) cues.push("indicator");
+    if (cues.length >= 2) redundantSelection.push({
+      selector: path(element), comparisonSelector: path(comparison.element), cues, edges, fillDelta, borderSideCount,
+      ...(indicatorSelector && { indicatorSelector })
+    });
+  };
   const separation = new Map();
+  const selectionPaints = new Map();
   for (const entry of reviewElements) {
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
@@ -2667,7 +2815,8 @@
     inspectRowAction(entry);
     inspectExpandedMenu(entry);
     inspectFixedBottomNavigation(entry);
-    inspectAccentEdges(entry);
+    const selection = inspectAccentEdges(entry);
+    if (selection) selectionPaints.set(element, selection);
     const paint = inspectSeparation(entry);
     if (paint) separation.set(element, paint);
   }
@@ -2689,9 +2838,15 @@
     inspectRepeatedContent(parent, children);
     const dividers = new Map();
     const frames = [];
-    for (const { element } of children) {
+    for (const child of children) {
+      const { element } = child;
+      const selection = selectionPaints.get(element);
+      if (selection) inspectRedundantSelection(child, children, selection);
       const paint = separation.get(element);
-      if (paint?.frame) frames.push(element);
+      if (paint?.frame) {
+        frames.push(element);
+        inspectNestedFrames(child, separation);
+      }
       if (!paint?.divider) continue;
       if (!dividers.has(paint.divider)) dividers.set(paint.divider, []);
       dividers.get(paint.divider).push(element);
@@ -2729,7 +2884,7 @@
     measurements,
     reviewSignals: {
       tabPanelMismatches, impossibleCalendarDates, carouselIndicatorMismatch, nearDuplicateColors, accentColorOveruse,
-      nestedRadii, headingWrap, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges,
+      nestedRadii, headingWrap, mobileMetadataReadability, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges, nestedFrames, redundantSelection,
       componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
       truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,
       floatingLabelOverlap, rowActionOverflow, expandedMenuObstruction,

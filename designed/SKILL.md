@@ -1,13 +1,13 @@
 ---
 name: designed
-description: Audits website and app UX and UI, including state coverage, Anti-Slop visual review, accessibility, stress states, and consistency. Proposes changes, implements approved fixes, and verifies findings.
+description: Creates, improves, and audits website and app interfaces. Derives design direction, selects component recipes and design system rules, and verifies rendered responsive layouts and interaction states. Reviews UX, UI, accessibility, and Anti-Slop. Implements authorized changes and rechecks findings.
 ---
 
 # Designed
 
 ## Refresh the skill
 
-Before every Designed audit, focused review, or verification, run the bundled updater once. Use the absolute script path relative to the installed copy of this `SKILL.md`, regardless of the target project directory.
+At the start of each Designed task, run the bundled updater once. Use the absolute script path relative to the installed copy of this `SKILL.md`, regardless of the target project directory.
 
 ```sh
 python3 "/absolute/path/to/designed/scripts/update.py"
@@ -15,13 +15,24 @@ python3 "/absolute/path/to/designed/scripts/update.py"
 
 Read the JSON status. On `updated`, re-read the installed `SKILL.md` and use the refreshed references and scripts. Then run the preflight without repeating the update. On `current`, proceed to the preflight. On `skipped` or `offline`, or when the host cannot run the command, briefly report the reason and use the local skill. Honor network and filesystem permissions.
 
+## Choose a workflow
+
+| Request | Workflow |
+|---|---|
+| `designed create` or a request to design or build a new interface | [Create](references/create-improve.md). Derive the design direction, compose the task and important states, and implement and verify the requested deliverable. |
+| `designed improve` or a request to change an existing interface | [Improve](references/create-improve.md). Capture the current behavior, choose the smallest supported improvement, then implement and verify it. For approved audit findings also follow [Approved changes](#approved-changes). |
+| `designed audit`, a focused review, or a request to propose changes | [Audit](#choose-a-review-mode). Inspect and report within scope. Obtain authorization before implementing changes. |
+| `designed verify` or a request to recheck findings | [Verify](#verify). Reproduce each original condition and report its status. |
+
+Follow the task's explicit scope. Audit and Verify preserve the target's files, designs and live state. Exercise interactions in authorized environments using safe data and reversible actions. An explicit Create or Improve request authorizes the changes it describes. Use the requested deliverable, including any design-only constraints.
+
 ## Required preflight
 
-1. Identify the target, user task, review mode, and evidence limits. Run [Platform Detection](references/platforms.md#platform-detection).
+1. Identify the target, user task, workflow, and evidence limits. Run [Platform Detection](references/platforms.md#platform-detection).
 2. Identify the components, workflows and states in scope from the available evidence.
-3. Follow the [routing catalog](references/passes.md#preflight) and read only the matching rule blocks. Select the checks before evaluating the interface. For verification, start with the original rules and conditions.
+3. Follow the [routing catalog](references/passes.md#preflight) and use [adaptive guidance](references/adaptive-guidance.md) to read matching recipes and rule blocks. For Create and Improve, run [Designer, Revision and Final visual review](references/design-stages.md), with automatic measurements when available. Run a separate persona journey for complex tasks and use the first render to determine whether an observed visual risk warrants an independent pre-revision critic. Select checks before evaluating or implementing the interface. For verification, start with the original rules and conditions.
 
-Start the report with **Platform coverage**. Record what you inspected and which checks remain unverified. Mark coverage **Partial** if an in-scope surface, condition, or layer could not be tested. Browser fallback can support web findings and leaves native coverage unverified.
+Start audit and verification reports with **Platform coverage**. Record what you inspected and which checks remain unverified. Mark coverage **Partial** if an in-scope surface, condition, or layer could not be tested. Browser fallback can support web findings and leaves native coverage unverified. For Create and Improve, verify [user-visible outcomes](references/create-improve.md#verify-observable-behavior) and run an [independent final visual review](references/design-stages.md#final-visual-review) of every in-scope screen and important state. Record each result separately, including when functionality passes.
 
 ## Choose a review mode
 
@@ -33,6 +44,7 @@ Treat the phrases below as natural language requests. Follow the specified scope
 | `designed audit` | Review every screen and task in the agreed scope. Trace [User journeys](references/ux.md), inspect [Screens](references/screen.md), and run the full applicable [State Coverage Audit](references/states.md) and [Anti-Slop pass](references/anti-slop.md). This is the default. |
 | `designed deep` | Inventory the whole requested product or explicitly bounded area. Run the standard audit with high-risk state combinations and an independent coverage review. |
 | `designed states` | Run a focused [State Coverage Audit](references/states.md) of applicable states, transitions, and high-risk combinations. Cover UI and UX unless explicitly scoped to one. |
+| `designed persona` or a request to walk a task as a user | Run a [persona journey](references/persona-journeys.md). Use an independent, goal-driven walkthrough with live evidence when the tools and scope allow. |
 | `designed ux` | Trace entry, decisions, completion, failure, and recovery using User journeys. Exercise relevant interactive states. Use component and workflow rules only where they explain task behavior. |
 | `designed ui` | Limit the review to rendered screens and components. Start with Screen review and the Anti-Slop checklist, then apply relevant component rules. |
 | `designed anti-slop` | Use the Anti-Slop checklist and its mapped rules for a focused visual review. |
@@ -111,7 +123,7 @@ Recommend the smallest level the cause and impact justify. Require an observed e
 
 Use the original finding numbers, rule IDs, and verification checks. Reproduce the original conditions and compare the same aspect of the interface before and after. Check that the underlying defect is resolved. For example, when two actions had equal visual emphasis, check their rendered treatments and relative prominence after any wording change. Keep verification read-only. Move to Approved changes if the user authorizes implementation.
 
-For a state-related fix, rerun the affected [states and transitions](references/states.md#recheck-after-fixes), including any combination that exposed the issue.
+For a state-related fix, rerun the affected [states and transitions](references/states.md#recheck-after-fixes), including any combination that exposed the issue. Use the original executable web journey or [encode its observable conditions](references/measurements.md#run-an-executable-web-journey) when authorized test data and runtime are available.
 
 Carry forward each applicable merge condition the user set. Verify the exact stated checks, report their outcomes and proceed with an authorized conditional merge only when every condition passes.
 
@@ -127,10 +139,8 @@ Report each existing issue once under its original number. If a check reveals a 
 ## Approved changes
 
 1. Implement only the approved items and keep their original numbers. Reuse existing components, design tokens, and interaction patterns. Request any missing files, access, or authorization needed for a specific item.
-2. Run the [preflight](#required-preflight) before verification. Re-run affected tasks from their normal entry through the outcome and relevant recovery paths. Recheck affected states, transitions, and risk combinations using the same procedure as in Verify. Compare visual changes before and after at the same sizes and states. Recheck composition, affected peers, defining product cues, and original breakpoints.
-3. After any agent edit to the interface, rerun the applicable [Anti-Slop checks](references/anti-slop.md) on the updated render before reporting completion. Include newly introduced elements, affected peers, and relevant states. Fix regressions within the approved scope and recheck the result. If a render or state is unavailable, report the missing check as **Unverified**.
-4. Test changed interactions with keyboard and touch where supported. Check reduced motion when animation changes. Report implementation and verification by finding number using the statuses above.
-5. When changes follow a structured audit, add each implemented finding and its fresh verification evidence to the coverage report. Rerun the audit validator and report the updated status. Keep the original audit results and finding numbers as the baseline.
+2. Run the [preflight](#required-preflight) and the [implementation and verification loop](references/create-improve.md#build-render-exercise-correct-and-recheck). Rerun each original check by finding number and compare before and after at matching widths and states. Include the affected state combinations and any applicable merge conditions.
+3. Report implementation and verification by finding number using the statuses above. When changes follow a structured audit, add fresh verification evidence to the coverage report. Rerun the audit validator and keep the original results and finding numbers as the baseline.
 
 ## Rule maintenance
 

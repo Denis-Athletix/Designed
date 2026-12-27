@@ -4,8 +4,8 @@
 
 1. Identify the requested screen or journey, the [product context](../SKILL.md#establish-product-context), the platform and evidence available, and the review mode. Run [Platform Detection](platforms.md#platform-detection). Record authorized access, target sizes and any limits.
 2. Scan the supplied views, available states, or authorized discovery sources. List actual components, workflows and states before selecting rules. Keep an in-scope item whose evidence is missing in the inventory.
-3. Use the catalog to locate candidate rules. Read the matching rule blocks and check their **When** fields. Follow cross-references only when their conditions apply. Add checks for in-scope patterns or task needs that the initial inventory missed.
-4. Identify the task steps needed to reach, complete and recover from the outcome. Note consequential decisions and available recovery. Use [task scenarios](#task-scenarios) to select relevant states and rank findings.
+3. Use the catalog and [adaptive guidance](adaptive-guidance.md) to locate candidate rule blocks. Check their **When** fields. Follow cross-references only when their conditions apply. Add checks for in-scope patterns or task needs that the initial inventory missed.
+4. Identify the task steps needed to reach, complete and recover from the outcome. Note consequential decisions and available recovery. For discoverability or recovery that depends on finding a route without a script, consider a [persona journey](persona-journeys.md) with the approved test environment. Use [task scenarios](#task-scenarios) to select relevant states and rank findings.
 
 | Pattern | Load |
 |---|---|

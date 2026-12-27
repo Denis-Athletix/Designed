@@ -586,8 +586,12 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ runs }, null, 2)}\n`)
 }
 
-main().catch(error => {
-  const message = error instanceof RunnerError ? error.message : 'Could not complete the measurement.'
-  process.stderr.write(`measure-web: ${message}\n`)
-  process.exitCode = 1
-})
+if (require.main === module) {
+  main().catch(error => {
+    const message = error instanceof RunnerError ? error.message : 'Could not complete the measurement.'
+    process.stderr.write(`measure-web: ${message}\n`)
+    process.exitCode = 1
+  })
+}
+
+module.exports = { loadChromium, resolveInput, routeFixture }

@@ -1,8 +1,8 @@
 # Designed
 
-Designed is a UI and UX review skill for Codex and Claude Code. Give it a screen and a task. It follows the user journey, shows where the interface gets in the way and proposes fixes you can verify.
+Designed is a UI and UX skill for Codex and Claude Code. Give it a product task and a platform. It can create an interface, improve an existing flow, or audit the experience and propose fixes you can verify.
 
-**v0.1.0 · Public beta** · [Install](#try-it-in-a-project) · [Four before-and-after examples](examples/README.md) · [Review modes](#choose-a-review)
+**v0.1.0 · Public beta** · [Install](#try-it-in-a-project) · [Workflows](#create-improve-or-audit) · [Four before-and-after examples](examples/README.md)
 
 ### Which gate should I walk to?
 
@@ -12,7 +12,7 @@ The flight moved from D8 to D12. The new pass puts the change beside the boardin
 
 ## Try it in a project
 
-Open a terminal in the **project you want to review**. The installer requires Node.js 22.20.0 or later and npm. Check for an existing installation named `designed` before using the automatic confirmation flag.
+Open a terminal in the **project you want to work on**. The installer requires Node.js 22.20.0 or later and npm. Check for an existing installation named `designed` before using the automatic confirmation flag.
 
 ```sh
 npx --yes skills@1.12.1 add Denis-Athletix/Designed --skill designed --agent codex claude-code -y
@@ -26,9 +26,27 @@ Start a new session in the target project. In Codex, select `$designed`. In Clau
 
 You can also attach a screenshot. It can establish visual evidence. Interaction, recovery and keyboard behavior need a working interface or other direct evidence.
 
+## Create, improve or audit
+
+| Prompt | Use it for |
+| --- | --- |
+| `designed create` | A new interface or prototype. Give it the audience, task, supported platforms and desired deliverable. |
+| `designed improve` | Changes to an existing interface. Give it a target, the intended outcome and any constraints on the change. |
+| `designed audit` | Read-only findings, observed behavior and proposed fixes. Approve the items to implement after reviewing the report. |
+
+For Create and Improve, Designed derives the visual direction from the product and task. It uses [component recipes](designed/references/recipes.md) and [design system guidance](designed/references/design-systems.md#generate-a-design-system) to define the layout, states and applicable tokens. The [adaptive selector](designed/references/adaptive-guidance.md) loads the relevant recipes and canonical rules for the selected platform and flow.
+
+Designed runs design, revision and an independent final visual review for every Create or Improve task. It uses available automated measurements and reserves separate persona journeys for complex tasks. An observed visual risk can trigger an independent critic before revision. The final review compares matching renders and checks Anti-Slop on every in-scope screen and important state. [Design stages](designed/references/design-stages.md).
+
+If the review verifies a regression from an isolated visual change, Designed prepares a scoped candidate that preserves user edits and verified improvements. The rollback helper checks matching evidence, source hashes and changed files before promotion. [Scoped visual rollback](designed/references/visual-rollback.md).
+
+Designed checks what draws attention first in each important state. It compares typography and visual cues against the current task, then tests whether removing a competing treatment improves the read. When an independent critic compares versions, they record their first read using matching renders with neutral labels before version identities or prior findings are shared. [Composition and review](designed/references/design-stages.md).
+
+The [implementation workflow](designed/references/create-improve.md#build-render-exercise-correct-and-recheck) builds and renders the result at relevant narrow and wide sizes, exercises applicable states, measures the layout and rechecks corrections. Designed reports the widths and states actually checked and marks verification gaps.
+
 ## Automatic updates
 
-Each audit, focused review and verification checks the `main` branch of `Denis-Athletix/Designed` on GitHub. The updater uses Git and Python 3.10 or later. It runs from the installed skill when the agent starts the review. An intact installed copy can be replaced with the upstream files after they match the published manifest. A skill linked to a dedicated Designed checkout can update when the checkout is on a clean `main` and Git can fast-forward it. Modified installations and checkouts keep their local changes. If the network or update is unavailable, the review uses the installed version.
+Each Designed task checks the `main` branch of `Denis-Athletix/Designed` on GitHub. The updater uses Git and Python 3.10 or later. It runs from the installed skill. An intact installed copy can be replaced with the upstream files after they match the published manifest. A skill linked to a dedicated Designed checkout can update when the checkout is on a clean `main` and Git can fast-forward it. Modified installations and checkouts keep their local changes. If the network or update is unavailable, the task uses the installed version.
 
 The publisher's new instructions and scripts can become active in your next review. Install Designed from this upstream only if you trust the repository to supply those files. Older installations without the updater need a one-time reinstall using the installation command above.
 
@@ -130,6 +148,12 @@ The runner writes JSON and uses a fresh browser context. It flags local clipping
 Additional checks flag floating labels over field values, actions outside their rows, obstructed open menus, and a carousel indicator that disagrees with its visible slide. Comparing two rendered states with `--primary-selector` and `--compare-with` can reveal shifts in neighboring elements. Further candidates cover icon scale, similar colors with distinct values, competing accents, mobile menu alignment, and weekday labels missing from a visible calendar. The runner can also detect unusual avatar proportions, dialog header collisions, and clipping under fixed size constraints. A multi-width run can compare corner action insets, and pixel sampling can reveal carousel control contrast issues on the visible slide or overlay text contrast issues at sampled video frames. The runner can also flag clipped sheet headers and selected options, shifts between onboarding steps, and hit areas that move during hover in a trusted fixture. Additional candidates cover clipped banner actions, custom list marker alignment, text contrast regressions between light and dark themes, and contrast loss in neighboring items during hover.
 
 Check long button labels, fixed actions covering content, and decorative underlines that no longer fit their text. Compare multiple viewport widths to catch broken grid layouts.
+
+Run the [executable web journey](designed/references/measurements.md#run-an-executable-web-journey) in a local test environment to check visible results, saved values and reset behavior at multiple sizes. Keep the expected user outcome through changes to the control structure. Record tool or targeting gaps as unverified when the evidence cannot establish the outcome. For Improve, replay the same journey before and after the change.
+
+Use `designed persona` to see how a simulated user discovers and completes a task in a local fixture. Give the reviewer a goal, a constraint such as keyboard-only input, and an observable outcome. Check recorded friction against the real interface. See [Persona journeys](designed/references/persona-journeys.md).
+
+At phone widths, the web probe also flags compact metadata, tight leading, clipping and contrast candidates. Inspect the underlying type role and visible state before changing the design. See [Mobile metadata readability](designed/references/measurements.md#mobile-metadata-readability).
 
 Use `--explore-states` with a trusted local HTML fixture to compare geometry across native disclosure and form field states offline. Confirm automated signals against the rendered interface. See the [measurement guide](designed/references/measurements.md) for setup, limitations and privacy considerations.
 

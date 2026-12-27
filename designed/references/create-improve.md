@@ -1,0 +1,71 @@
+# Create and improve interfaces
+
+Use **Create** when the user requests a new screen, flow or prototype. Use **Improve** when the user requests changes to an existing interface. Use **Audit** for reviews, proposals and read-only checks. A request to create or improve authorizes the changes it describes. An audit permits inspection and evidence capture, with implementation limited to explicitly authorized findings or changes. Follow the requested deliverable and scope, including design-only or code-only constraints.
+
+Use the [design stages](design-stages.md) and [stage-specific guidance](adaptive-guidance.md#select-guidance-by-stage). For Improve, capture the existing task before sketching.
+
+## Derive design direction
+
+Write a short working direction before designing. Use the brief, existing product, audience, task and platform as evidence. Label an assumption when it determines a design choice. If a direction is ambiguous, use the smallest reversible choice that will make the experience coherent and testable.
+
+| Decision | Resolve it in the design |
+|---|---|
+| Product and setting | Name the person, where and how often the task happens, what decision they face, and what they can see or do when successful. Include interruptions or constraints that affect the task. |
+| Character | Choose two or three observable qualities and translate them into density, type, scale, color and movement. For example, a time-sensitive work surface may need strong value alignment, restrained status color and rapid transitions. |
+| World | Choose interaction and visual references that come from the product's real objects, audience or work. Carry them through content, imagery, language and layout. Use plausible example records and state when data is illustrative. |
+| Defining moments | Pick the steps where clarity or trust matters most. Compose the first useful view, the commitment and the result or recovery around their respective decisions. |
+| Signature | Give one supporting product-specific detail a visible job. Examples include a comparison graphic that explains a domain decision or an artifact preview that shows the task's result. Check that the identity remains recognizable without the logo. |
+| Anti-references | Name patterns whose visible effects would contradict this task or brand. For each, give a concrete exclusion or limit, such as reserving prominent borders for editable fields and focus. |
+| Platform | Choose the applicable native or web conventions for navigation, controls, focus and recovery. Preserve the expected input methods and the platform's interaction semantics. |
+
+## Improve an existing interface
+
+Start with the product as it is. Open the task from its normal entry and capture its initial view, the decision, recovery where relevant, and the result. Record the working sequence, defaults, retained values, decision context, and recognizable visual cues. Identify what the user struggles to find, decide, or complete. Use that evidence to choose the smallest change level that resolves the problem.
+
+1. Use the state hierarchy, dominant cues and visual subtraction checks in [SCREEN-01](screen.md#screen-01--hierarchy-and-composition) on matched renders. Record the new lead and what became easier to scan, associate or reach. Apply [UX-06](ux.md#ux-06--recover-from-a-failed-or-uncertain-outcome) when recovery becomes the main action.
+2. Apply [UX-02](ux.md#ux-02--decision-context-before-commitment) to choices and constraints and [UX-05](ux.md#ux-05--recognize-completion-and-the-next-step) to the outcome. In a quote, show limits, unit and total near the relevant fields. In a queue, keep the active item and its review action close. In a draft, make the audience, save state and next action clear. Check these relationships on narrow screens and with representative long content.
+3. Preserve the successful task path and working recovery. Reuse useful tokens, typography and assets in the view where they serve a purpose. Apply the continuity checks in [SCREEN-08](screen.md#screen-08--motion-and-continuity) to the active item, destination and return path. Use [SCREEN-03](screen.md#screen-03--typography-and-numbers) for narrow-width metadata. Verify a representative longer queue, populated draft or difficult quote alongside the shortest case.
+4. Run the same applicable behaviors on the starting and revised interfaces with the same data and widths. Use the [first-render procedure](design-stages.md#first-render) for applicable persona journeys alongside executable checks. Keep working paths passing and show the change in the affected condition. Record what moved higher in the first viewport, which competing cue changed, and where the relevant choice, constraint or result is now visible.
+
+## Compose and art-direct
+
+1. Choose a [composition](design-stages.md#composition) before adding visual treatments. At each defining moment, identify the lead and the proof, control or context that belongs with it.
+2. Establish alignment, typographic range, spacing rhythm and contrast before adding color or elevation. Let the size and spacing of groups reflect their content. Design narrow and wide layouts around equivalent decisions. Preserve reading and keyboard order as content reflows.
+3. For a page that explains an offer, give every section a question, answer or piece of proof. Put proof next to the claim or action it supports. For a work view, make object identity, the current result and the next usable action easy to find.
+4. Place product imagery with a clear subject, crop, focal point and role. Put text where the delivered asset stays readable. Use accurate supplied assets or original assets that serve the same purpose. Make examples and their meaning clear. Give functional animation a relationship or state to convey and support the static or reduced-motion treatment.
+5. At wireframe and first render, apply the applicable [Anti-Slop checks](anti-slop.md). Trace every leading cue to a task, state, identity or comprehension purpose. Remove redundant framing, repetitive decoration, gratuitous motion and interchangeable copy when they compete with that purpose. Compare the strongest competitor with the intended lead at each width. Inspect the actual render after correction.
+
+## Build the system and interface
+
+1. Select only the [recipes](recipes.md) for the surfaces in the task and route their canonical rules with [adaptive guidance](adaptive-guidance.md). List each fixture or transition that matters, including populated, empty, pending, success, failure, recovery and stress cases as applicable. Use short and long realistic content and include permission or interrupted states when relevant.
+2. Reuse the existing system. When creating one, define a compact set of primitives from the direction, then map them to semantic roles and component variants. Specify type styles, spacing, layout, surfaces, text, actions, status, focus, shape and motion if used. Use the team's token format and put a concrete rendered use beside each core role. Apply [Design Systems](design-systems.md) to naming, supported variants, themes and handoff.
+3. Build one representative component of each needed family with useful defaults, semantic structure, content slots and feedback states. Show how components fit their containers and what happens with missing content. Check contrast and focus in each delivered theme. Keep tokens, component names and state behavior aligned in the design and implementation when both are in scope.
+4. Build the main task path through its normal entry. Connect the genuine controls, alternate paths and relevant recovery. For a prototype, use clearly labeled fixture states and simulated effects. Test them with representative data. Keep live side effects outside the verification environment.
+5. For Improve, edit the narrowest shared component, token or flow that addresses the evidenced cause. Check affected peers if the change reaches them. Keep each approved audit finding linked to its implementation and original verification condition.
+
+## Build, render, exercise, correct and recheck
+
+Make this loop part of the implementation. Run available build and runtime checks directly within the requested scope.
+
+1. Before the first handoff, run the applicable syntax or build checks. Open the complete artifact through its normal entry and check for startup errors, missing dependencies, and broken assets. With representative data, confirm that task-defining content appears, the primary control is reachable and works, and a normal empty state appears only when data is genuinely empty. For web, check browser errors and that interactive elements bind to the intended targets, including unique document IDs. If tools are unavailable, review the complete artifact for syntax, references, initialization and handlers. Trace how the main content and action work from a fresh load and mark runtime checks unverified.
+2. Capture actual renders and walk the main task and relevant states at the requested sizes. For web without prescribed dimensions, use representative narrow and wide viewports such as 390 × 844 and 1440 × 900 CSS pixels, plus intermediate breakpoints where content rearranges. For native use supported compact and expanded or resized conditions in the actual runtime where available. Exercise focus, input, transitions, submission or simulated commitment, persistence, error recovery and long content using pointer or touch and keyboard where supported. Check themes and reduced motion where relevant. [Verify observable behavior](#verify-observable-behavior) and keep the first captures for matched comparisons after revisions. For Improve, also keep the existing interface captures from before the change.
+3. Run available [automated measurements](measurements.md) for relevant geometry and contrast. Check overflow, clipping, wrapping, control hit areas, focus visibility, and alignment. Use the web runner with multiple sizes for baseline geometry when available. Use the browser or a trusted app test to exercise custom interactions. For an interactive state, capture or probe after reaching that exact state. For native use the appropriate simulator or window tools. Confirm a signal in the render and test its user effect. Record the sampled conditions and any unavailable measurement.
+4. Run the applicable [Anti-Slop pass](passes.md#anti-slop) on the first render. Inspect the first viewport, the remainder of the layout and the important revealed states. Use that evidence and any applicable persona journey to [decide whether to involve a critic](design-stages.md#decide-whether-to-involve-a-critic). Correct evidenced issues within scope, rerun the affected build or tests and repeat the same renders, measurements and interactions. Revisit affected peers and breakpoint boundaries. Continue until the scoped checks pass or a specific blocker remains.
+5. Run the [independent final visual review](design-stages.md#final-visual-review) on the revision to be delivered. Apply the [final Anti-Slop checks](anti-slop.md#final-review-for-create-and-improve) and compare against the first render and applicable Improve baseline at matching conditions. For a verified regression caused by an isolated visual change, [stage and verify a scoped rollback candidate](visual-rollback.md), then promote it when the guards pass. Recheck the affected renders, task paths and measurements on the delivered revision.
+6. Deliver the implementation or design and the verification evidence. Include the [design-stage decisions](design-stages.md#revision). Give the routes, sizes and states actually checked, including the final revision after corrections. Mark unsupported or inaccessible checks **Unverified** and state their missing evidence. Identify local fixtures, simulations and static renders. For visual-only artifacts, report rendered layout and mark runtime behavior as unverified. For audit-derived changes, keep original finding numbers and use the [verification statuses](../SKILL.md#verify).
+
+For a runnable web result, an adaptable baseline command is:
+
+```sh
+node /absolute/path/to/designed/scripts/measure-web.cjs \
+  --sizes 390x844,1440x900 --wait-for main http://localhost:3000/target
+```
+
+Replace the URL and ready selector with the actual local route and its ready indicator. Use the [measurement guide](measurements.md#native-states-in-offline-fixtures) for supported offline native HTML states. A tool-generated geometry report covers its sampled states. Verify custom interaction, accessibility and design quality through direct evidence.
+
+## Verify observable behavior
+
+1. Before editing, derive each expected result from the user task, product rules and disposable fixture. Specify the starting state, supported input method and the value, state, feedback or destination a user should encounter. Check fresh, changed, committed, recovered and restored state where applicable. Apply [UX-04](ux.md#ux-04--keep-progress-through-back-and-resume) to retained values and dependent results.
+2. Exercise the genuine controls and assert the visible outcomes through the normal task path. Use project tests or the [web journey runner](measurements.md#run-an-executable-web-journey) where suitable. Treat role, label, selector and markup as means to reach the intended control. The same result can be delivered by a native control or a custom control with equivalent semantics and supported input. Retain any component type or accessibility behavior required by the brief.
+3. Record **Passed** when direct evidence confirms the expected outcome. Record **Failed** when the supported path demonstrably breaks or yields the wrong outcome. A timeout, missing capture or incompatible locator is **Unverified** until a supported retry establishes the behavior. Check the live view, use a reliable target or alternate test tool, and repeat with the original data and input. Capture the visible result or failure and keep unresolved gaps in the handoff.
+4. Preserve the product's genuine behavior, accessible semantics and visual design while repairing an observer. If a locator no longer matches a valid redesign, update the locator or test method and keep the expected user outcome. Rerun affected paths and working recovery after every material revision.

@@ -31,6 +31,57 @@ Compare rendered rectangles and computed styles for spacing, wrapping, overflow,
 - **SURFACE-01** — Inspect `reviewSignals.nestedRadii` when directly nested surfaces should read as one group. For visible, painted parent and child surfaces, the probe checks corners with equal adjacent insets within measurement tolerance. It flags an inner radius more than 2 CSS pixels from the expected radius after subtracting the inset. It skips unsupported radii such as percentages and elliptical corners, transformed surfaces, and pill shapes. Confirm the intended relationship and the rendered corner before proposing a change.
 - **SCREEN-03** — Inspect `reviewSignals.headingWrap` for headings whose last line contains one word of 1–5 graphemes after a line with multiple words. The probe skips explicit HTML breaks such as `<br>` and `<wbr>`. Check fit and meaningful breaks at the rendered width before proposing a change.
 
+### Mobile metadata readability
+
+Use `reviewSignals.mobileMetadataReadability` at widths up to 480 CSS pixels. The probe reports compact text roles such as timestamps, captions, units, hints and record metadata at the sampled viewport. Its candidates report computed font size, line height and possible clipping. Retest the exact state with varied values and enlarged text. A small caption can be legible and a larger low-contrast label can be hard to read. Confirm the candidate's role, necessity, actual clipping and contrast before proposing a change. Read the inspection limit and narrow the scope to a component when needed. File findings under SCREEN-03.
+
+### Run an executable web journey
+
+Use [the journey runner](../scripts/verify-web-journey.cjs) to verify exact states and actions at each target width. Prefer existing project end-to-end tests when they already cover the journey. Use trusted HTML fixtures or a loopback test server backed by disposable test data. Keep production actions, shared data, user sessions and sensitive values out of these runs.
+
+```sh
+node scripts/verify-web-journey.cjs --sizes 390x844,1440x900 \
+  --evidence-dir /tmp/quote-after journey.json http://localhost:3000/quote
+```
+
+Requires Node.js 18 or later, Playwright or playwright-core 1.48 or later, and compatible Chromium. Use `--executable` to select a local Chrome or Chromium installation. Each size uses a fresh context. The runner tests CSS viewport sizes and can issue touch events. Use an actual target device or device-specific context for tests that depend on mobile browser behavior.
+
+Define a title and a sequence of uniquely named steps ending in an assertion. This example verifies a quantity, its dependent amount, and restoration of both after saving a test quote.
+
+```json
+{
+  "title": "Reset a saved quote",
+  "steps": [
+    {"name": "Initial quantity", "expect": "value", "target": {"label": "Quantity"}, "value": "1"},
+    {"name": "Enter quantity", "action": "fill", "target": {"label": "Quantity"}, "value": "3"},
+    {"name": "Current total", "expect": "text", "target": {"testId": "quote-total"}, "value": "$75"},
+    {"name": "Save the quote", "action": "click", "target": {"role": "button", "name": "Save quote"}},
+    {"name": "Quote saved", "expect": "visible", "target": {"testId": "quote-saved"}, "capture": true},
+    {"name": "Reset the quote", "action": "click", "target": {"role": "button", "name": "Reset"}},
+    {"name": "Restored quantity", "expect": "value", "target": {"label": "Quantity"}, "value": "1"},
+    {"name": "Recalculated total", "expect": "text", "target": {"testId": "quote-total"}, "value": "$25"},
+    {"name": "Previous confirmation gone", "expect": "hidden", "target": {"testId": "quote-saved"}}
+  ]
+}
+```
+
+Use one locator per step. Prefer `testId`, an exact accessible `label`, or `role` with exact accessible `name`. Use `css` for a stable selector when those are unavailable. Targets must resolve to a single element, except that `hidden` also permits absence and `count` measures any number. Steps have one of these operations.
+
+| Operation | Values |
+|---|---|
+| `action` | `click`, `tap`, `check` and `uncheck` take no value. `fill` and `select` take a string. `press` takes a key such as `Tab`, `Enter`, `Space` or `ArrowRight`. Omit its target to send the key to the current focus. |
+| `expect` | `visible`, `in-viewport`, `hidden`, `enabled`, `disabled`, `checked`, `unchecked` and `focused` take no value. `text` matches whole rendered text with whitespace normalized. `value` matches an exact control value. `attribute` takes `{"name":"aria-checked","equals":"true"}`. `count` takes an integer. |
+
+For custom controls, reach the control with a page-level key press and assert focus before activating it. Then check the accessible state and the visible dependent value. Use `in-viewport` for an intentional first-view assertion before actions scroll the page. It checks at least 95% viewport intersection and visibility. Inspect captures to verify order, overlap and visual prominence.
+
+For forms and calculators, use [UX-04](ux.md#ux-04--keep-progress-through-back-and-resume) to select the applicable cases. Run separate journeys from invalid input and successful save when restore is available from both. Check inputs, derived results and obsolete feedback after reset. Re-enter different data and assert the new committed result. Put the expected amount or count in the journey based on the fixture and product rule. This catches output that repeats an earlier result.
+
+The command returns 0 when all steps pass, 1 when a journey fails, and 2 for setup problems. Read the JSON verdict, the first failed step per size and any uncaught page errors. Later steps in that viewport are skipped after a failure. Use `--evidence-dir` with a new directory to capture failures and steps marked with `"capture": true`. Reports include journey and step names, verdicts and evidence filenames. They omit field values, page text and console details. Use non-sensitive step names. Store optional screenshots privately.
+
+Interpret the runner verdict using the [observable behavior checks](create-improve.md#verify-observable-behavior). A locator timeout can reflect a valid change in component structure. Resolve ambiguity against the live interface and rerun the same outcome with an appropriate locator or test tool. Keep the task assertion and any required interaction semantics. Mark the result **Unverified** if the available evidence cannot establish what a user would experience.
+
+Local HTML runs its scripts offline and can read relative assets under the fixture directory. Keep the fixture in a directory containing only test assets. For a split local development setup, add explicit loopback origins with `--allow-origin` for the fixture API or assets. Use a direct test route. Loopback runs block HTTP redirects, third-party requests and service workers. Test flows that require sessions, streaming, popups, remote dependencies or redirects with the project's own authorized browser test harness.
+
 ### Content changes and responsive layout
 
 - **BUTTON-02** — Inspect `reviewSignals.buttonLabelOverflow` with the longest supported action names. Compare the visible label with the intended action. Check wrapped text, icons and busy states separately.
@@ -128,16 +179,20 @@ These contrast signals sample supported text on solid or compositable background
 - **COLOR-01 and SLOP-02** — Read `reviewSignals.accentColorOveruse` for a recurring chromatic accent that may give several visible elements similar emphasis. Check which elements actually compete with the primary action. Keep semantic, brand, and data colors where their roles warrant the emphasis.
 - **NAV-02** — Read `reviewSignals.mobileMenuAlignment` for label-start outliers among comparable vertical navigation items at narrow sizes. Compare the rendered text edges, names, icon slots, and grouping. Preserve indentation that denotes a meaningful hierarchy and verify long labels and enlarged text manually.
 
-### Repeated separation
+### Anti-Slop surface candidates
+
+The web probe collects these candidates automatically at each measured width and theme. Use the runner for entry states and rerun the read-only probe in the authorized browser after revealing a selected or other task-relevant state. Inspect `inspected` and `truncated` before interpreting the results.
 
 - **SLOP-16** — Read `reviewSignals.repeatedDividers` for sibling dividers and single horizontal borders that appear to be painted. Inspect the group boundary and its rows to see whether the rules mark meaningful divisions or compete with the content.
 - **SLOP-17** — Read `reviewSignals.repeatedFrames` for sibling surfaces with a painted border on all four sides. Check whether the frames help identify separate objects or break the reading order within one group.
 - **SLOP-18** — Read `reviewSignals.redundantSeparation` for a four-sided border accompanied by a distinct fill or an outer shadow. Check what each cue communicates in the rendered state. `borderSideCount`, `fillDelta`, and `shadowCount` describe the detected cues. `fillDelta` estimates the difference between colors.
-- **SLOP-17 and SLOP-18** — Read `reviewSignals.accentEdges` for narrow colored edges on ARIA-selected or current elements, articles, elements with the `alert` role, and elements with a `card` or `alert` class token. Each candidate gives the source, side, and thickness in CSS pixels. Supported sources include a distinct border, a sharp single-axis inset shadow, and a narrow painted pseudo-element anchored near an edge. The probe skips focused subtrees and forced colors for this signal. Confirm the cue, other indicators such as icons, and the state changes in the render. Preserve meaningful status, selection, and focus cues.
+- **SLOP-17 and SLOP-18** — Read `reviewSignals.accentEdges` for narrow colored edges on ARIA-selected or current elements, pressed buttons with a comparable unpressed sibling, articles, elements with the `alert` role, and elements with a `card` or `alert` class token. Each candidate gives the source, side, and thickness in CSS pixels. Supported sources include a distinct border, a sharp single-axis inset shadow, and a narrow painted pseudo-element anchored near an edge. The probe skips focused subtrees and forced colors for this signal. Confirm the cue, other indicators such as icons, and the state changes in the render. Preserve meaningful status, selection, and focus cues.
+- **SLOP-17 / CARD-02** — Inspect `reviewSignals.nestedFrames` for closely nested painted frames, including pairs separated by one layout wrapper. Each candidate reports selectors for the outer and inner surfaces with their insets. Check whether the frames explain grouping or compete with the content.
+- **SLOP-18 / SURFACE-01** — Inspect `reviewSignals.redundantSelection` for items with explicit selected, current, or pressed semantics that differ from a comparable peer in multiple painted cues. Visible fills, frames, narrow accent edges, and small decorative indicators can contribute. Indicator detection supports direct children with `aria-hidden="true"` that are checkmarks or have `data-selection-indicator`. Review the reported cues and comparison selector in the actual interface. Check which cues express persistent selection, keyboard focus, or another distinct state. Preserve combinations needed for accessible selection.
 
 The repeated groups include a parent selector, a count of at least three matching siblings, and selectors for the first three. Confirm the appearance against the actual background and in each relevant state. Styled dividers, frames, and shadows can support grouping, selection, focus, or navigation. Report a finding only when the rendered evidence shows a concrete effect on the task or reading order.
 
-The signals use structural selectors and numeric measurements. An empty array means the probe produced no candidate within its scope and supported cases.
+The signals use structural selectors and numeric measurements. An empty array means the probe produced no candidate within its scope and supported cases. Inspect custom treatments and verify focus directly. Record coverage in the [final Anti-Slop review](anti-slop.md#final-review-for-create-and-improve).
 
 ### Primary action position
 

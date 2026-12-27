@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Wait for Accessibility window geometry before checking the macOS fixture.
+- Require design, revision, and independent matched final review with Anti-Slop for Create and Improve. Run available automated measurements. Use separate persona journeys for complex tasks and a pre-revision critic when observed visual risk needs independent judgment.
+- Add a scoped visual rollback helper. Verify an isolated candidate against matched regression, preserved outcome and Anti-Slop checks before guarded file promotion.
+- Verify user-visible outcomes across equivalent components and distinguish product failures from tool and targeting gaps. Preserve the working interface when observers need repair.
+- Require an independent final visual review even after task checks pass. Compare matched first and final states, record regressions and recheck corrections.
+- Preserve identity and decision details during narrow reflow. Choose visible options or a picker by comparison needs, space and frequency. Match action emphasis to the current state.
+- Require a final rendered Anti-Slop review for Create and Improve. Use automatic web candidates for accent edges, nested frames and redundant selection cues. Involve an independent critic when the render exposes a material visual issue even if the task passes.
+
+- Lead each task state with its next decision or result. Check first-glance hierarchy, typographic roles and redundant visual cues in matched renders. Use neutral variants and record independent observations before revealing version identities.
+- Start Create and Improve with one composition. Compare a second when requested or when a material uncertainty warrants it. Use rendered and applicable persona evidence to decide whether to involve an independent critic. Recheck the result in either case and load compact guidance for each applicable stage.
+- Check whether repeated controls crowd record identity or decision details and whether mobile reflow preserves the task's visual and reading order.
+- Check hierarchy in each task state, emphasize safe recovery, and carry a recognizable identity cue from navigation to content. Compare matched renders when subtracting competing visual treatments.
+- Flag compact mobile metadata with font size, leading, clipping and contrast evidence. Confirm the rendered candidate before filing a finding.
+- Run goal-driven persona journeys with bounded actions, local evidence and observed friction.
+
+- Run executable web journeys at multiple viewport sizes. Assert visible results, reset, re-entry and keyboard behavior with structured evidence.
+- Strengthen Improve with matched before and after renders, measured removal of competing treatments, and checks for decision context, saved results and working recovery.
+
+- Verify a healthy initial render before handing off Create and Improve work. Exercise reset with changed values and check dependent results and feedback.
+- Consolidate repeated controls and status cues while preserving useful brand and task context.
+- Add Create and Improve workflows alongside read-only Audit. Derive product direction, compose task-defining views and states, build, and repeat rendered verification after corrections.
+- Add 16 component recipes and an adaptive selector that prints matching platform guidance and unique canonical rule blocks.
+- Add design system generation guidance for semantic roles, component states, responsive variants and verified handoff.
 - Ground screenshot and live reviews in product context and representative task scenarios. Check decision effort, visual hierarchy and interaction cues. Support optional heuristic scores tied to evidence from the inspected states.
 - Use a guided UI, UX and Anti-Slop review and an independent product designer review for routine screenshots. Reconcile and validate both outputs locally.
 - Group screenshot findings by their shared cause, captured state and affected elements. Prioritize task-critical visual hierarchy over local polish and require hierarchy fixes to change the competing cues.

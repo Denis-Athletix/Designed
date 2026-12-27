@@ -1,6 +1,14 @@
 # Design Systems
 
-Use these rules when a finding involves shared tokens, reusable component variants, or behavior across different component containers. Start with the rendered interface. Inspect system definitions when available and distinguish observed results from implementation assumptions.
+Use these rules when creating a design system or reviewing shared tokens, reusable component variants, and behavior across containers. During a review, inspect the rendered interface and system definitions when available. Distinguish observed results from implementation assumptions.
+
+## Generate a design system
+
+1. Start from the [product direction](create-improve.md#derive-design-direction), supported platforms, themes and present component needs. In an existing project, inventory the shared roles and keep compatible definitions.
+2. Specify the primitives and semantic mapping using SYSTEM-01. In addition to color, map typography, spacing, shape, depth and motion choices to their intended roles where used. Show the palette and representative rendered pairings, name the task each role supports and record usable defaults.
+3. Build a component and state map using SYSTEM-02. Define anatomy, content slots, variants, interactive states, focus and accessibility behavior. For each family, provide one in-context example with realistic content, plus stress cases that reveal variant limits.
+4. Document container behavior using SYSTEM-03. Include a narrow layout and a representative expanded layout with consistent reading order. Record breakpoints or constraints that follow from the content.
+5. Render and verify the representative examples and relevant theme and state pairings. Use SYSTEM-04 to identify the handoff artifacts and show the matching design, tokens and code when these are part of the deliverable. Record any theme, variant or interaction that remains unverified.
 
 ## Tokens and themes
 

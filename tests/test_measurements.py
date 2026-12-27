@@ -505,6 +505,181 @@ button { flex: none; box-sizing: border-box; width: 20px; height: 20px;
         self.assertEqual(card["cues"], [{"source": "border", "side": "top", "thickness": 4}])
         self.assertEqual(alert["cues"], [{"source": "::after", "side": "right", "thickness": 2}])
 
+    def test_web_nested_frames_require_close_visible_containment(self):
+        path = self.fixture / "nested-frames.html"
+        path.write_text("""<!doctype html>
+<style>
+  body { background: #fff; margin: 0; }
+  main > * { box-sizing: border-box; width: 250px; margin: 10px; }
+  .private-frame { border: 1px solid #777; padding: 8px; }
+  .private-frame article { box-sizing: border-box; min-height: 48px; border: 1px solid #777; padding: 8px; }
+  .private-frame .private-narrow { width: 40%; box-sizing: border-box; }
+  .private-focus { display: block; padding: 8px; box-shadow: 0 0 0 2px #4123b7; }
+</style>
+<main>
+  <section class="private-frame"><div><article>Tight matching frames</article></div></section>
+  <section class="private-frame"><article class="private-narrow">Independent frame</article></section>
+  <fieldset class="private-frame"><legend>Control group</legend><article>Meaningful boundary</article></fieldset>
+  <section class="private-frame"><span class="private-focus">Inset focus decoration</span></section>
+  <section class="private-frame" style="height: 24px; overflow: hidden;"><article>Clipped frame</article></section>
+  <section class="private-frame" style="box-shadow: 0 0 0 2px #4123b7">Persistent ring</section>
+</main>
+""", encoding="utf-8")
+
+        result = self.run_web(path, "--sizes", "400x640")
+        signals = self.read_json(result)["runs"][0]["reviewSignals"]
+        main = ":root > :nth-child(2) > :nth-child(1)"
+        outer = main + " > :nth-child(1)"
+        self.assertEqual(signals["nestedFrames"], [{
+            "outerSelector": outer,
+            "innerSelector": outer + " > :nth-child(1) > :nth-child(1)",
+            "inset": {"top": 9, "right": 9, "bottom": 9, "left": 9},
+        }])
+        self.assertEqual(signals["redundantSeparation"], [])
+        self.assertNotIn("private-", result.stdout)
+
+    def test_web_redundant_selection_requires_distinct_cues_and_a_comparable_peer(self):
+        path = self.fixture / "selection-cues.html"
+        path.write_text("""<!doctype html>
+<style>
+  body { background: #fff; margin: 0; }
+  section > * {
+    position: relative; display: block; box-sizing: border-box;
+    width: 220px; height: 32px; border: 1px solid transparent; padding: 4px;
+  }
+  .private-cues[aria-selected=true] { border-color: #777; background: #ece7ff; }
+  .private-cues[aria-selected=true]::before {
+    content: ""; position: absolute; top: 2px; bottom: 2px; left: 0; width: 3px; background: #4123b7;
+  }
+  .private-cues[aria-selected=false] span { visibility: hidden; }
+  .private-rail[aria-selected=true] { box-shadow: inset 2px 0 #4123b7; }
+  .private-frame[aria-selected=true] { border-color: #777 #777 #777 #4123b7; }
+  .private-focused[aria-selected=true]:focus {
+    outline: 3px solid #4123b7; background: #ece7ff; box-shadow: inset 2px 0 #4123b7;
+  }
+  .private-same { background: #ece7ff; border-color: #777; }
+  .private-same[aria-selected=true] { box-shadow: 0 0 0 2px #4123b7; }
+  .private-off-edge[aria-selected=true]::before {
+    content: ""; position: absolute; top: 36px; left: 0; width: 3px; height: 24px; background: #4123b7;
+  }
+</style>
+<main>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-cues">Full treatment <span aria-hidden="true" data-selection-indicator>✓</span></div>
+    <div role="option" aria-selected="false" class="private-cues">Unselected <span aria-hidden="true" data-selection-indicator>✓</span></div>
+  </section>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-rail">One cue</div>
+    <div role="option" aria-selected="false" class="private-rail">Unselected</div>
+  </section>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-cues">No comparable item</div>
+    <div role="listitem" aria-selected="false" class="private-cues">Different role</div>
+  </section>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-frame">One border treatment</div>
+    <div role="option" aria-selected="false" class="private-frame">Unselected</div>
+  </section>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-same">Shared frame and fill, plus ring</div>
+    <div role="option" aria-selected="false" class="private-same">Unselected</div>
+  </section>
+  <section role="listbox">
+    <div role="option" aria-selected="true" class="private-off-edge">Displaced pseudo</div>
+    <div role="option" aria-selected="false" class="private-off-edge">Unselected</div>
+  </section>
+  <section role="listbox">
+    <button role="option" autofocus aria-selected="true" class="private-focused">Focused</button>
+    <button role="option" aria-selected="false" class="private-focused">Unselected</button>
+  </section>
+</main>
+""", encoding="utf-8")
+        result = self.run_web(path, "--sizes", "400x640")
+        signals = self.read_json(result)["runs"][0]["reviewSignals"]
+        main = ":root > :nth-child(2) > :nth-child(1)"
+        group = main + " > :nth-child(1)"
+        selected = group + " > :nth-child(1)"
+        [entry] = signals["redundantSelection"]
+        self.assertEqual(entry["selector"], selected)
+        self.assertEqual(entry["comparisonSelector"], group + " > :nth-child(2)")
+        self.assertEqual(entry["indicatorSelector"], selected + " > :nth-child(1)")
+        self.assertEqual(entry["cues"], ["fill", "frame", "rail", "indicator"])
+        self.assertEqual(entry["edges"], [{"source": "::before", "side": "left", "thickness": 3}])
+        self.assertEqual(entry["borderSideCount"], 4)
+        self.assertGreaterEqual(entry["fillDelta"], 8)
+        self.assertEqual([edge["selector"] for edge in signals["accentEdges"]], [
+            main + f" > :nth-child({index}) > :nth-child(1)" for index in range(1, 5)
+        ])
+        self.assertNotIn("private-", result.stdout)
+
+    def test_web_pressed_item_rail_requires_a_matching_sibling(self):
+        path = self.fixture / "pressed-rail.html"
+        path.write_text("""<!doctype html>
+<style>
+  body { background: #29232c; }
+  button {
+    position: relative; display: block; box-sizing: border-box; border: 0;
+    width: 220px; min-height: 68px; color: white; background: none;
+  }
+  button[aria-pressed=true] { background: #423339; }
+  button[aria-pressed=true]::before {
+    content: ""; position: absolute; inset: 16px auto 16px 0; width: 4px; background: #ffab8d;
+  }
+</style>
+<main>
+  <div role="group"><button aria-pressed="true">First mode</button><button aria-pressed="false">Second mode</button></div>
+  <div><button aria-pressed="true">Standalone toggle</button></div>
+</main>
+""", encoding="utf-8")
+        signals = self.read_json(self.run_web(path, "--sizes", "400x640"))["runs"][0]["reviewSignals"]
+        [accent] = signals["accentEdges"]
+        [selection] = signals["redundantSelection"]
+        self.assertEqual(accent["kind"], "selected")
+        self.assertEqual(accent["selector"], selection["selector"])
+        self.assertEqual(accent["cues"], [{"source": "::before", "side": "left", "thickness": 4}])
+        self.assertEqual(selection["cues"], ["fill", "rail"])
+
+    def test_web_pseudo_border_rails_exclude_rings_invisible_edges_and_focus(self):
+        path = self.fixture / "pseudo-border-rails.html"
+        path.write_text("""<!doctype html>
+<style>
+  body { background: white; color: #111; }
+  button, article {
+    position: relative; display: block; box-sizing: border-box; border: 0;
+    width: 230px; min-height: 68px; color: #111; background: white;
+  }
+  button[aria-pressed=true] { background: #e9f6f4; }
+  button[aria-pressed=true]::before, article::after { content: ""; position: absolute; }
+  button[aria-pressed=true]::before { inset: 0 auto 0 0; border-left: 4px solid #006d64; }
+  article::after { inset: 0 0 auto; border-top: 3px solid #006d64; }
+  .private-outline[aria-pressed=true]::before { inset: 0; border: 4px solid #006d64; }
+  .private-ring[aria-pressed=true]::before { inset: 0; border: 0; outline: 4px solid #006d64; }
+  .private-clear[aria-pressed=true]::before { border-color: transparent; }
+  .private-short[aria-pressed=true]::before { inset: 0 auto auto 0; height: 10px; }
+  .private-offscreen[aria-pressed=true]::before { inset: 100px auto auto 0; height: 34px; }
+</style>
+<main>
+  <section><button aria-pressed="true">One</button><button aria-pressed="false">Two</button></section>
+  <article>Card</article>
+  <section>
+    <button aria-pressed="true" class="private-outline">Frame</button>
+    <button aria-pressed="true" class="private-ring">Ring</button>
+    <button aria-pressed="true" class="private-clear">Transparent</button>
+    <button aria-pressed="true" class="private-short">Too short</button>
+    <button aria-pressed="true" class="private-offscreen">Displaced</button>
+    <button aria-pressed="true" autofocus>Focused</button>
+    <button aria-pressed="false">Unpressed</button>
+  </section>
+</main>
+""", encoding="utf-8")
+        signals = self.read_json(self.run_web(path, "--sizes", "400x840"))["runs"][0]["reviewSignals"]
+        [button, card] = signals["accentEdges"]
+        [selection] = signals["redundantSelection"]
+        self.assertEqual(button["selector"], selection["selector"])
+        self.assertEqual(selection["cues"], ["fill", "rail"])
+        self.assertEqual(button["cues"], [{"source": "::before", "side": "left", "thickness": 4}])
+        self.assertEqual(card["cues"], [{"source": "::after", "side": "top", "thickness": 3}])
+
     def test_web_primary_action_comparison(self):
         before = self.fixture / "action-before.html"
         after = self.fixture / "action-after.html"

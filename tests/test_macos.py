@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,11 +86,7 @@ class MacMeasurementTests(unittest.TestCase):
                     title_height = float(ready)
 
                 target = ("--pid", str(child.pid))
-                windows = self.wait_for_window(target)
-                self.assertEqual(windows["units"], "points")
-                self.assertEqual(len(windows["windows"]), 1)
-                window = windows["windows"][0]
-                self.assertEqual(window["index"], 0)
+                window = self.wait_for_window_geometry(target)
                 self.assertEqual(window["screenRect"]["width"], 360)
 
                 self.assert_geometry(target, window, title_height)
@@ -108,8 +105,21 @@ class MacMeasurementTests(unittest.TestCase):
                         child.kill()
                         child.wait(timeout=5)
 
-    def wait_for_window(self, target):
+    def test_window_geometry_readiness_waits_for_frame(self):
+        pending = {"index": 0}
+        ready = {"index": 0, "screenRect": {"x": 120, "y": 100, "width": 360, "height": 198}}
+        reports = [
+            subprocess.CompletedProcess([], 0, json.dumps({"units": "points", "windows": [window]}), "")
+            for window in (pending, ready)
+        ]
+        target = ("--pid", "123")
+        with patch.object(self, "run_command", side_effect=reports) as command, patch("time.sleep"):
+            self.assertEqual(self.wait_for_window_geometry(target), ready)
+        self.assertEqual(command.call_count, 2)
+
+    def wait_for_window_geometry(self, target):
         deadline = time.monotonic() + 5
+        saw_window = False
         while True:
             result = self.run_command(*target, "--list-windows")
             if AX_UNAVAILABLE in result.stderr:
@@ -117,8 +127,17 @@ class MacMeasurementTests(unittest.TestCase):
             if "no Accessibility windows" not in result.stderr:
                 windows = self.read_json(result)
                 if windows["windows"]:
-                    return windows
+                    self.assertEqual(windows["units"], "points")
+                    self.assertEqual(len(windows["windows"]), 1)
+                    window = windows["windows"][0]
+                    self.assertEqual(window["index"], 0)
+                    # AX can publish the window before its position and size are available.
+                    if "screenRect" in window:
+                        return window
+                    saw_window = True
             if time.monotonic() >= deadline:
+                if saw_window:
+                    self.fail("Accessibility reported the synthetic AppKit window without a screen rectangle")
                 self.fail("Accessibility did not report the synthetic AppKit window")
             time.sleep(0.1)
 

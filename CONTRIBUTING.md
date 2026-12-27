@@ -31,6 +31,12 @@ python3 scripts/smoke-install.py
 
 After changing files under `designed/`, run `python3 scripts/validate.py --write-manifest` and include the refreshed manifest with the change. Default validation checks that the manifest matches the payload.
 
+When adding a component recipe, give it one heading, a build path, state exercises and a line of canonical rule IDs. Run `python3 designed/scripts/select-guidance.py --list` and inspect a selection that combines the new recipe with a related surface. Check that the output contains each shared rule once.
+
+After changing [design stages](designed/references/design-stages.md), check all four `--stage` selections. For workflow changes, check a clear path that skips the critic and an observed issue that warrants critique. Both paths require revision and independent final review. For rollback changes, exercise a verified promotion and blocked cases for missing evidence, mismatched conditions or source drift. Update the canonical source when a design check needs to change.
+
+For changes to hierarchy checks, compare renders at a matched width, theme, and task state. Include a case where a secondary cue has a clear purpose. For independent comparison, record each first read using neutral variant labels before revealing which version produced the render.
+
 The installation check uses npm to fetch the pinned skills CLI. It installs the current repository in a temporary project with an isolated home and compares the installed files for Codex and Claude Code. It does not run an AI model.
 
 For measurement tests, set up a virtual environment and install development dependencies.
