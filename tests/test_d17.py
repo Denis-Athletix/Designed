@@ -18,12 +18,14 @@ class D17Tests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.work = Path(directory.name)
         self.fixture = self.work / "fixture.html"
-        executable = os.environ.get("DESIGNED_CHROMIUM_EXECUTABLE")
-        self.browser = ["--executable", executable] if executable else []
 
     def invoke(self, script, args, lines=()):
+        executable = os.environ.get("DESIGNED_CHROMIUM_EXECUTABLE")
+        if script == "run-persona-journey.cjs":
+            executable = os.environ.get("DESIGNED_JOURNEY_CHROMIUM_EXECUTABLE") or executable
+        browser = ["--executable", executable] if executable else []
         return subprocess.run(
-            ["node", SCRIPTS / script, *self.browser, *args],
+            ["node", SCRIPTS / script, *browser, *args],
             cwd=ROOT, input="".join(json.dumps(line) + "\n" for line in lines),
             capture_output=True, text=True, timeout=50,
         )
