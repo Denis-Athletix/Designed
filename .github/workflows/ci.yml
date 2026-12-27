@@ -39,6 +39,9 @@ jobs:
         if: runner.os == 'macOS'
         run: npx playwright install --only-shell chromium
       - name: Run measurement tests
+        env:
+          # Ubuntu's AppArmor profile grants user namespaces to Google Chrome at this path.
+          DESIGNED_JOURNEY_CHROMIUM_EXECUTABLE: ${{ runner.os == 'Linux' && '/opt/google/chrome/chrome' || '' }}
         run: python3 -m unittest discover -s tests -v
       - name: Verify a clean project install for Codex and Claude Code
         run: python3 scripts/smoke-install.py

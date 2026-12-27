@@ -115,7 +115,10 @@ class WebJourneyTests(unittest.TestCase):
             plan_path = root / "journey.json"
             plan_path.write_text(json.dumps(plan), encoding="utf-8")
             argv = ["node", str(RUNNER), "--timeout", "1200", "--sizes", sizes]
-            if browser := os.environ.get("DESIGNED_CHROMIUM_EXECUTABLE"):
+            browser = os.environ.get("DESIGNED_JOURNEY_CHROMIUM_EXECUTABLE") or os.environ.get(
+                "DESIGNED_CHROMIUM_EXECUTABLE"
+            )
+            if browser:
                 argv.extend(["--executable", browser])
             if evidence:
                 argv.extend(["--evidence-dir", str(root / "captures")])
