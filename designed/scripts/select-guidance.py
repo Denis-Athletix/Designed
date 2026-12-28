@@ -15,12 +15,18 @@ RULE_FILES = (
     "commerce", "controls", "design-systems", "media", "rules", "screen", "ux", "workflows",
 )
 MODE_RULES = {
-    "create": ("SCREEN-01", "SCREEN-02", "SCREEN-03", "SCREEN-07", "UX-04", "UX-09", "BADGE-01"),
+    "create": (
+        "SCREEN-01", "SCREEN-02", "SCREEN-03", "SCREEN-07",
+        "UX-02", "UX-04", "UX-05", "UX-09", "BADGE-01",
+    ),
     "improve": (
         "SCREEN-01", "SCREEN-02", "SCREEN-03", "SCREEN-07", "SCREEN-08", "SCREEN-13",
         "UX-02", "UX-04", "UX-05", "UX-06", "UX-09", "BADGE-01",
     ),
-    "audit": ("UX-01", "UX-06", "UX-09", "SCREEN-01", "SCREEN-12"),
+    "audit": (
+        "UX-01", "UX-02", "UX-04", "UX-05", "UX-06", "UX-09",
+        "SCREEN-01", "SCREEN-02", "SCREEN-12",
+    ),
     "persona": ("UX-01", "UX-04", "UX-05", "UX-06", "UX-09", "SCREEN-12"),
 }
 PLATFORM_SECTIONS = {
@@ -42,7 +48,7 @@ STAGE_RULE_FIELDS = {
 STAGE_RULES = ("CHOICE-02", "CARD-02", "SURFACE-01")
 SHARED_STAGE_DETAILS = {
     "SCREEN-01": ("Competing actions",),
-    "SCREEN-02": ("Priority under compression",),
+    "SCREEN-02": ("Priority under compression", "Measure task placement"),
     "CHOICE-02": ("Component choice",),
     "CARD-02": ("Accent edges",),
     "SURFACE-01": ("Selection cues",),

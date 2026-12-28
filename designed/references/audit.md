@@ -18,7 +18,7 @@ Cross-check the inventory before testing. When a later pass reveals an in-scope 
 
 ## 2. Plan the checks
 
-Map each inventory entry to the [review passes](passes.md) and [state coverage procedure](states.md). Plan checks for the relevant component, journey step, state or transition, viewport or window size, and input method. Include meaningful failures and recovery paths. Keep hard-to-reach conditions in scope. Include test data, role, platform layer, and other conditions where they affect the result. Use separate rows when checks need distinct evidence or can have different verdicts. Sample equivalent instances only when they share the relevant behavior and render.
+Map each inventory entry to the [review passes](passes.md) and [state coverage procedure](states.md). Plan checks for the relevant component, journey step, state or transition, viewport or window size, and input method. Include meaningful failures and recovery paths. For material task transitions, plan which values must change together and which stale details must disappear. For narrow compositions, trace the decision detail, action and completion or recovery in the applicable states. Keep hard-to-reach conditions in scope. Include test data, role, platform layer, and other conditions where they affect the result. Use separate rows when checks need distinct evidence or can have different verdicts. Sample equivalent instances only when they share the relevant behavior and render.
 
 Assign each row a stable ID and a group. Use these group keys.
 

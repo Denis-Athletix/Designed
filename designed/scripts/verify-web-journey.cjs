@@ -6,6 +6,7 @@ const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { parseArgs } = require('node:util')
 const { loadChromium, resolveInput, routeFixture } = require('./measure-web.cjs')
+const { validTaskGeometry, measureTaskGeometry } = require('./task-geometry.cjs')
 
 const DEFAULT_SIZES = '390x844,1440x900'
 const NAVIGATION_TIMEOUT = 15_000
@@ -31,15 +32,16 @@ class ConfigurationError extends Error {}
 
 const actions = new Map([
   ['click', 'none'], ['tap', 'none'], ['fill', 'string'], ['select', 'string'],
-  ['check', 'none'], ['uncheck', 'none'], ['press', 'nonempty'],
+  ['check', 'none'], ['uncheck', 'none'], ['press', 'nonempty'], ['measure', 'geometry'],
 ])
 const expectations = new Map([
   ['visible', 'none'], ['in-viewport', 'none'], ['hidden', 'none'], ['enabled', 'none'], ['disabled', 'none'],
   ['focused', 'none'], ['checked', 'none'], ['unchecked', 'none'],
   ['text', 'string'], ['value', 'string'], ['attribute', 'attribute'], ['count', 'count'],
+  ['semantic-text', 'aliases'], ['no-visible-text', 'none'],
 ])
 const stepKeys = new Set(['name', 'action', 'expect', 'target', 'value', 'capture'])
-const locatorKeys = new Set(['testId', 'label', 'role', 'name', 'css'])
+const locatorKeys = new Set(['testId', 'label', 'role', 'name', 'css', 'within'])
 const chromiumArgs = ['--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp']
 
 function requireCondition(condition, message) {
@@ -111,9 +113,10 @@ function parse(args) {
   }
 }
 
-function validLocator(locator) {
+function validLocator(locator, scoped = true) {
   if (!isObject(locator) || Object.keys(locator).some(key => !locatorKeys.has(key))) return false
-  const keys = Object.keys(locator)
+  if (Object.hasOwn(locator, 'within') && (!scoped || !validLocator(locator.within, false))) return false
+  const keys = Object.keys(locator).filter(key => key !== 'within')
   if (Object.hasOwn(locator, 'role')) return keys.length === 2 && nonempty(locator.role) && nonempty(locator.name)
   return keys.length === 1 && keys[0] !== 'name' && nonempty(locator[keys[0]])
 }
@@ -123,13 +126,21 @@ function validValue(kind, step) {
   if (kind === 'none') return !Object.hasOwn(step, 'value')
   if (kind === 'string') return typeof value === 'string'
   if (kind === 'nonempty') return nonempty(value)
+  if (kind === 'geometry') return validTaskGeometry(value)
+  if (kind === 'aliases') return nonempty(value) ||
+    (Array.isArray(value) && value.length >= 1 && value.length <= 10 && value.every(nonempty))
   if (kind === 'count') return Number.isSafeInteger(value) && value >= 0
   return isObject(value) && Object.keys(value).length === 2 && nonempty(value.name) && typeof value.equals === 'string'
 }
 
 function validateJourney(journey) {
-  requireCondition(isObject(journey) && Object.keys(journey).every(key => ['title', 'steps'].includes(key)) &&
+  requireCondition(isObject(journey) && Object.keys(journey).every(key => ['title', 'ready', 'steps'].includes(key)) &&
     nonempty(journey.title), 'Journey requires a title and steps.')
+  if (Object.hasOwn(journey, 'ready')) {
+    const { ready } = journey
+    requireCondition(isObject(ready) && Object.keys(ready).length === 2 &&
+      validLocator(ready.content) && validLocator(ready.action), 'Ready requires content and action locators.')
+  }
   requireCondition(Array.isArray(journey.steps) && journey.steps.length >= 1 && journey.steps.length <= 150,
     'Journey requires between 1 and 150 steps.')
   const names = new Set()
@@ -144,8 +155,12 @@ function validateJourney(journey) {
     const operation = step.expect ?? step.action
     const kind = (assertion ? expectations : actions).get(operation)
     requireCondition(kind && validValue(kind, step), `${prefix} has an unknown operation or invalid value.`)
-    requireCondition(validLocator(step.target) || (operation === 'press' && !Object.hasOwn(step, 'target')),
-      `${prefix} requires one valid locator. Only a page key press may omit it.`)
+    if (operation === 'measure') {
+      requireCondition(!Object.hasOwn(step, 'target'), `${prefix} must place its geometry selectors in value.`)
+    } else {
+      requireCondition(validLocator(step.target) || (operation === 'press' && !Object.hasOwn(step, 'target')),
+        `${prefix} requires one valid locator. A page key press may omit it.`)
+    }
     requireCondition(step.capture === undefined || typeof step.capture === 'boolean', `${prefix} capture must be boolean.`)
   }
   requireCondition(Object.hasOwn(journey.steps.at(-1), 'expect'), 'Journey must end with an assertion.')
@@ -160,10 +175,46 @@ function locate(page, target) {
 }
 
 const normalize = value => value.replace(/\s+/g, ' ').trim()
+const normalizeMeaning = value => normalize(value).toLowerCase()
+
+// A text range can render even when its display:contents parent has no box.
+function renderedText(elements) {
+  const fragments = []
+  for (const element of elements) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      if (!node.textContent.trim() || getComputedStyle(node.parentElement).visibility !== 'visible') continue
+      let hidden = false
+      for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const style = getComputedStyle(ancestor)
+        if (style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden' ||
+            (['absolute', 'fixed'].includes(style.position) &&
+              /^rect\(0px, 0px, 0px, 0px\)$/.test(style.clip))) {
+          hidden = true
+          break
+        }
+      }
+      if (hidden) continue
+      range.selectNodeContents(node)
+      if ([...range.getClientRects()].some(rect => rect.width > 0 && rect.height > 0)) {
+        fragments.push(node.textContent)
+      }
+    }
+  }
+  return fragments.join(' ')
+}
 
 async function probe(locator, { expect, value }, timeout) {
   const count = await locator.count()
   if (expect === 'count') return count === value
+  if (expect === 'no-visible-text') return normalize(await locator.evaluateAll(renderedText)) === ''
+  if (expect === 'semantic-text') {
+    if (count !== 1) return false
+    const actual = normalizeMeaning(await locator.evaluateAll(renderedText))
+    return [value].flat().some(alias => normalizeMeaning(alias) === actual)
+  }
   if (count === 0) return expect === 'hidden'
   if (count > 1) return false
   const visible = await locator.isVisible()
@@ -190,19 +241,31 @@ async function probe(locator, { expect, value }, timeout) {
   }
 }
 
-async function runStep(page, step, timeout) {
-  const locator = locate(page, step.target)
-  if (step.expect) {
-    const deadline = Date.now() + timeout
-    let remaining
-    do {
-      remaining = Math.max(1, deadline - Date.now())
-      if (await probe(locator, step, remaining)) return true
-      if (Date.now() >= deadline) return false
-      await delay(Math.min(50, deadline - Date.now()))
-    } while (Date.now() < deadline)
-    return false
+function scopedLocator(page, target) {
+  const scope = target?.within && locate(page, target.within)
+  return { scope, locator: locate(scope || page, target) }
+}
+
+async function waitForAssertion(page, step, timeout) {
+  const { scope, locator } = scopedLocator(page, step.target)
+  const deadline = Date.now() + timeout
+  do {
+    const remaining = Math.max(1, deadline - Date.now())
+    if ((!scope || await scope.count() === 1) && await probe(locator, step, remaining)) return true
+    if (Date.now() >= deadline) return false
+    await delay(Math.min(50, deadline - Date.now()))
+  } while (Date.now() < deadline)
+  return false
+}
+
+async function runStep(page, step, timeout, checked) {
+  if (step.expect) return waitForAssertion(page, step, timeout)
+  if (step.action === 'measure') {
+    checked.geometry = await page.evaluate(measureTaskGeometry, step.value)
+    return true
   }
+  const { scope, locator } = scopedLocator(page, step.target)
+  if (scope) await scope.waitFor({ state: 'attached', timeout })
   const options = { timeout }
   switch (step.action) {
     case 'click': await locator.click(options); break
@@ -293,11 +356,23 @@ async function runJourney(browser, journey, source, options, index) {
       await capture(page, result, options, index)
       return result
     }
+    if (journey.ready && !diagnostics.pageErrors) {
+      const content = await waitForAssertion(page, { expect: 'visible', target: journey.ready.content }, options.timeout)
+      const action = content && !diagnostics.pageErrors &&
+        await waitForAssertion(page, { expect: 'enabled', target: journey.ready.action }, options.timeout)
+      result.ready = { content, action: Boolean(action) }
+    }
+    if (diagnostics.pageErrors || (result.ready && !result.ready.action)) {
+      result.status = 'failed'
+      result.failure = diagnostics.pageErrors ? 'uncaught-page-error' : 'initial-task-not-ready'
+      await capture(page, result, options, index)
+      return result
+    }
     for (const [stepIndex, step] of journey.steps.entries()) {
       const checked = { step: stepIndex + 1, name: step.name, operation: step.expect ?? step.action, status: 'passed' }
       result.steps.push(checked)
       try {
-        if (!(await runStep(page, step, options.timeout))) {
+        if (!(await runStep(page, step, options.timeout, checked))) {
           checked.status = 'failed'
           checked.failure = 'assertion-unmet'
         }

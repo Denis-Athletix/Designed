@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Choose the decisive information for each task state. Measure narrow layouts around that information, the next action and feedback. Preserve effective visual treatments.
+- Verify functional startup and the first task path before visual review. Check that dependent values update together, stale information disappears, and completion confirms the actual result.
+- Record how a persona finds the deciding fact and which detours the decision requires.
+- Add web journey startup readiness, scoped semantic assertions and visible stale-text checks. Capture named task geometry at load and after interactions.
+
 - Wait for Accessibility window geometry before checking the macOS fixture.
 - Require design, revision, and independent matched final review with Anti-Slop for Create and Improve. Run available automated measurements. Use separate persona journeys for complex tasks and a pre-revision critic when observed visual risk needs independent judgment.
 - Add a scoped visual rollback helper. Verify an isolated candidate against matched regression, preserved outcome and Anti-Slop checks before guarded file promotion.

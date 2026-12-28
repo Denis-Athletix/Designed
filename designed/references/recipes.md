@@ -5,7 +5,7 @@ Choose recipes for the surfaces present in the task. Compose adjacent recipes on
 ## Dashboard
 
 - **Build** — Put the reader's decision first. Give the answer its own visual role, then place the scope, comparison and supporting breakdown beside the answer. Align metric labels, units and baselines for like-for-like comparisons. Make each drilldown open records for the exact selected slice. At narrow widths, put the answer and its controls before the analysis detail.
-- **Exercise** — Load populated, zero, unavailable and stale data. Change the period and one filter, verify labels and source rows update together, then return from a drilldown with the scope intact.
+- **Exercise** — Load populated, zero, unavailable and stale data. Change the period and one filter. Verify that labels, units, results and available actions follow the scope. Return to the previous period and from a drilldown and check that each restores its own context.
 - **Rules** — OVERVIEW-01 DASH-01 DASH-02 DASH-07 DASH-08 FILTER-01
 
 ## Login
@@ -34,14 +34,14 @@ Choose recipes for the surfaces present in the task. Compose adjacent recipes on
 
 ## Search
 
-- **Build** — Pair a named query input with visible result scope, count or status and understandable applied filters. Put removal beside applied values. If suggestions are provided, distinguish them from results and support keyboard selection. In a zero-result state, keep the query and scope visible and give a contextual recovery route.
+- **Build** — Pair a named query input with visible result scope, count or status and understandable applied filters. Put removal beside applied values. Show the deciding fact in each result when users compare before opening. Keep a useful image when recognition drives the choice. If suggestions are provided, distinguish them from results and support keyboard selection. In a zero-result state, keep the query and scope visible and give a contextual recovery route.
 - **Exercise** — Search, refine, reach zero results, remove the narrowing filter and reopen a result then return. Check loading, stale results and query race handling.
 - **Rules** — SEARCH-01 SEARCH-02 FILTER-01 PAGE-01 UX-04
 
 ## Settings
 
 - **Build** — Group by purpose and make the affected scope visible. Pick toggles for immediate binary changes and explicit save for groups that commit together. Show inherited values and overrides where applicable. Place reset with the appropriate scope and protect destructive changes.
-- **Exercise** — Change a setting, check the affected surface, reopen the page and confirm persistence. Test denied access, pending save, failure, cancel and reset.
+- **Exercise** — Change a setting, check the affected surface, reopen the page and confirm persistence. Test denied access, pending save, failure, cancel and reset. Verify what the resulting state confirms and which prior prompts or values disappear.
 - **Rules** — SETTING-01 CHOICE-01 SAVE-01 CONFIRM-01
 
 ## Calendar
@@ -65,8 +65,8 @@ Choose recipes for the surfaces present in the task. Compose adjacent recipes on
 ## Form
 
 - **Build** — Order fields by the user's decision. Keep visible labels, relevant instructions and errors near their fields. Use the appropriate input and keyboard type. Give long forms clear sections or steps, preserve entries during back and recovery, and make commitment explicit.
-- **Exercise** — Focus, fill, blur and submit a representative field. Test invalid, corrected, pending, rejected and successful submission, including long values and the keyboard-open state.
-- **Rules** — FORM-01 FORM-02 VALIDATE-01 SCREEN-09 BUTTON-01
+- **Exercise** — Focus, fill, blur and submit a representative field. Test invalid, corrected, pending, rejected and successful submission. Where review is supported, go back and apply after revising the proposed value. Check that the result identifies the saved item and value and the prior preview is gone. Repeat with long values and the keyboard open where relevant.
+- **Rules** — FORM-01 FORM-02 VALIDATE-01 SCREEN-09 BUTTON-01 UX-04 UX-05
 
 ## Upload
 

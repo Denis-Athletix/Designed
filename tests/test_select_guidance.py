@@ -38,7 +38,7 @@ class SelectGuidanceTest(unittest.TestCase):
         self.assertEqual(len(rule_ids), len(set(rule_ids)))
         self.assertEqual(set(rule_ids), {
             "SCREEN-01", "SCREEN-02", "SCREEN-03", "SCREEN-07", "UX-09", "BADGE-01",
-            "SEARCH-01", "SEARCH-02", "FILTER-01", "PAGE-01", "UX-04",
+            "SEARCH-01", "SEARCH-02", "FILTER-01", "PAGE-01", "UX-02", "UX-04", "UX-05",
             "OVERVIEW-01", "DASH-01", "DASH-02", "DASH-07", "DASH-08",
         })
         canonical = (SKILL / "references" / "controls.md").read_text(encoding="utf-8")
@@ -57,7 +57,8 @@ class SelectGuidanceTest(unittest.TestCase):
     def test_selects_mode_or_explicit_rule_without_a_recipe(self):
         audit = self.select("--mode", "audit")
         self.assertEqual(audit.returncode, 0, audit.stderr)
-        self.assertIn("### UX-06 —", audit.stdout)
+        for rule in ("UX-02", "UX-04", "UX-05", "UX-06", "SCREEN-02"):
+            self.assertIn(f"### {rule} —", audit.stdout)
         self.assertNotIn("# Selected recipes", audit.stdout)
         result = self.select("--rule", "SYSTEM-04")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -174,7 +175,7 @@ class SelectGuidanceTest(unittest.TestCase):
 
     def test_compact_stages_load_task_priorities_and_surface_checks_without_recipes(self):
         details = {
-            "screen.md": ("Priority under compression", "Competing actions"),
+            "screen.md": ("Priority under compression", "Measure task placement", "Competing actions"),
             "rules.md": ("Component choice", "Accent edges", "Selection cues"),
         }
         for mode in ("create", "improve"):

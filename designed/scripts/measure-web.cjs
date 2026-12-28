@@ -9,6 +9,7 @@ const { exploreStates } = require('./explore-web-states.cjs')
 const { captureDisclosureSiblings, collectGridSamples, compareGridSamples } = require('./flow-geometry.cjs')
 const { collectTextContrast, compareThemeContrast, contrastRegressions } = require('./text-contrast.cjs')
 const { measureCarouselContrast, measureVideoContrast } = require('./carousel-contrast.cjs')
+const { validTaskGeometry, measureTaskGeometry } = require('./task-geometry.cjs')
 
 const DEFAULT_SIZES = '320x640,768x1024,1280x800'
 const FIXTURE_ORIGIN = 'http://designed.invalid'
@@ -27,6 +28,7 @@ The command writes JSON to stdout and errors to stderr.
   --min-target <CSS pixels>    Default: 24
   --limit <count>              Default: 500 inspected elements
   --wait-for <CSS selector>    Wait for a visible element before measuring
+  --task-geometry <JSON>       Sample named container, decision, action, feedback or recovery selectors
   --primary-selector <CSS>     Identify one visible action or action slot in both states
   --compare-with <file|URL>    Measure the second state at the same sizes and schemes
   --explore-states             Explore native states in a trusted local .html or .htm fixture
@@ -46,7 +48,7 @@ class RunnerError extends Error {}
 function parse(args) {
   const known = new Set([
     'sizes', 'scheme', 'selector', 'min-target', 'limit', 'wait-for', 'executable',
-    'primary-selector', 'compare-with', 'explore-states', 'hover-selector',
+    'primary-selector', 'compare-with', 'explore-states', 'hover-selector', 'task-geometry',
   ])
   const options = Object.create(null)
   let input
@@ -105,6 +107,17 @@ function parse(args) {
   if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
     throw new RunnerError('Use a positive integer for --limit.')
   }
+  let taskGeometry
+  if (options['task-geometry']) {
+    try {
+      taskGeometry = JSON.parse(options['task-geometry'])
+    } catch {
+      throw new RunnerError('Use a JSON selector object for --task-geometry.')
+    }
+    if (!validTaskGeometry(taskGeometry)) {
+      throw new RunnerError('--task-geometry requires a container and at least one task selector.')
+    }
+  }
   const primarySelector = options['primary-selector']
   const compareWith = options['compare-with']
   const explore = options['explore-states']
@@ -128,7 +141,7 @@ function parse(args) {
   return {
     input, sizes, schemes: scheme === 'both' ? ['light', 'dark'] : [scheme],
     probeOptions: { selector: options.selector, minTarget, limit, primarySelector },
-    compareWith, explore, hoverSelector,
+    compareWith, explore, hoverSelector, taskGeometry,
     compareAcrossWidths: new Set(sizes.map(({ width }) => width)).size > 1,
     waitFor: options['wait-for'],
     executablePath: options.executable && path.resolve(options.executable),
@@ -280,6 +293,11 @@ async function measure(browser, source, options, viewport, scheme, expression, e
       }), MEASUREMENT_TIMEOUT))
     const result = await attempt('The probe failed. The scope selector must be valid and match an element.', () =>
       withDeadline(page.evaluate(expression), MEASUREMENT_TIMEOUT))
+    if (options.taskGeometry) {
+      result.taskGeometry = await withDeadline(
+        page.evaluate(measureTaskGeometry, options.taskGeometry), MEASUREMENT_TIMEOUT)
+        .catch(() => unverified('task-geometry-measurement-unavailable'))
+    }
     if (result.reviewSignals) {
       result.reviewSignals.videoOverlayContrast = await withDeadline(
         measureVideoContrast(page, options.probeOptions), MEASUREMENT_TIMEOUT)

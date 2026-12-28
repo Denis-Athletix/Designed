@@ -35,6 +35,17 @@ Compare rendered rectangles and computed styles for spacing, wrapping, overflow,
 
 Use `reviewSignals.mobileMetadataReadability` at widths up to 480 CSS pixels. The probe reports compact text roles such as timestamps, captions, units, hints and record metadata at the sampled viewport. Its candidates report computed font size, line height and possible clipping. Retest the exact state with varied values and enlarged text. A small caption can be legible and a larger low-contrast label can be hard to read. Confirm the candidate's role, necessity, actual clipping and contrast before proposing a change. Read the inspection limit and narrow the scope to a component when needed. File findings under SCREEN-03.
 
+### Measure task placement
+
+Use [SCREEN-02](screen.md#screen-02--spacing-alignment-and-responsive-layout) to choose the relevant `container`, `decision`, `action`, `feedback` and `recovery` targets. Each target takes a CSS selector for a single element. Specify the container and at least one other role.
+
+```sh
+node scripts/measure-web.cjs --sizes 390x844,1440x900 \
+  --task-geometry '{"container":"main","decision":"#total","action":"#save"}' quote.html
+```
+
+Read `taskGeometry` for each sampled load. It reports viewport-relative bounds and content width in CSS pixels, scroll position, and the fraction of each box intersecting the viewport. Box intersections and text fragment intersections with an action are candidates for visual inspection. Position alone cannot show whether a user can discover content, whether elements obscure each other, or whether scrolling is appropriate. Check the matched capture and the usual scroll path. For interactive states, use a web journey `measure` step with the same selector object as its `value`. Omit its `target`. Read the geometry under that step. A missing, ambiguous or boxless target has unverified geometry.
+
 ### Run an executable web journey
 
 Use [the journey runner](../scripts/verify-web-journey.cjs) to verify exact states and actions at each target width. Prefer existing project end-to-end tests when they already cover the journey. Use trusted HTML fixtures or a loopback test server backed by disposable test data. Keep production actions, shared data, user sessions and sensitive values out of these runs.
@@ -51,6 +62,7 @@ Define a title and a sequence of uniquely named steps ending in an assertion. Th
 ```json
 {
   "title": "Reset a saved quote",
+  "ready": {"content": {"testId": "quote-total"}, "action": {"role": "button", "name": "Save quote"}},
   "steps": [
     {"name": "Initial quantity", "expect": "value", "target": {"label": "Quantity"}, "value": "1"},
     {"name": "Enter quantity", "action": "fill", "target": {"label": "Quantity"}, "value": "3"},
@@ -65,18 +77,22 @@ Define a title and a sequence of uniquely named steps ending in an assertion. Th
 }
 ```
 
-Use one locator per step. Prefer `testId`, an exact accessible `label`, or `role` with exact accessible `name`. Use `css` for a stable selector when those are unavailable. Targets must resolve to a single element, except that `hidden` also permits absence and `count` measures any number. Steps have one of these operations.
+Supply optional `ready` content and action locators for expected initial content and the first visible, enabled control. The journey stops before its steps if startup errors occur or readiness fails. Include the real action in the journey to verify what it does.
+
+Use one locator per step that interacts with or checks a target. Prefer `testId`, an exact accessible `label`, or `role` with exact accessible `name`. Use `css` for a stable selector when those are unavailable. Targets must resolve to a single element, except that `hidden` also permits absence, and `count` and `no-visible-text` may inspect multiple matches. Add `within` to restrict a target to one uniquely resolved record, such as `{"testId":"saved-amount","within":{"testId":"active-record"}}`. Assert the active record’s identity before checking its values or absence of stale content. Steps have one of these operations.
 
 | Operation | Values |
 |---|---|
-| `action` | `click`, `tap`, `check` and `uncheck` take no value. `fill` and `select` take a string. `press` takes a key such as `Tab`, `Enter`, `Space` or `ArrowRight`. Omit its target to send the key to the current focus. |
-| `expect` | `visible`, `in-viewport`, `hidden`, `enabled`, `disabled`, `checked`, `unchecked` and `focused` take no value. `text` matches whole rendered text with whitespace normalized. `value` matches an exact control value. `attribute` takes `{"name":"aria-checked","equals":"true"}`. `count` takes an integer. |
+| `action` | `click`, `tap`, `check` and `uncheck` take no value. `fill` and `select` take a string. `press` takes a key such as `Tab`, `Enter`, `Space` or `ArrowRight`. Omit its target to send the key to the current focus. `measure` takes the task geometry selector object. |
+| `expect` | `visible`, `in-viewport`, `hidden`, `enabled`, `disabled`, `checked`, `unchecked` and `focused` take no value. `text` matches whole rendered text with whitespace normalized. `value` matches an exact control value. `attribute` takes `{"name":"aria-checked","equals":"true"}`. `count` takes an integer. `semantic-text` takes expected wording or a list of approved equivalents. `no-visible-text` takes no value. |
+
+Use `semantic-text` to compare a complete fact with case and whitespace normalization across visible text fragments. Choose a target that represents that fact, such as the heading or the label and value for one field. Keep units in the expected result. Keep `text` for required exact wording and use `value` for control values. Check each fact within the active record and add a negative case with a matching neighbor and a mismatched current record. Use `no-visible-text` to check that obsolete text in a preview or other task region has disappeared. It checks rendered descendant text even when the target has no layout box. Inspect the render for clipping, occlusion, and generated content when they could affect the verdict.
 
 For custom controls, reach the control with a page-level key press and assert focus before activating it. Then check the accessible state and the visible dependent value. Use `in-viewport` for an intentional first-view assertion before actions scroll the page. It checks at least 95% viewport intersection and visibility. Inspect captures to verify order, overlap and visual prominence.
 
 For forms and calculators, use [UX-04](ux.md#ux-04--keep-progress-through-back-and-resume) to select the applicable cases. Run separate journeys from invalid input and successful save when restore is available from both. Check inputs, derived results and obsolete feedback after reset. Re-enter different data and assert the new committed result. Put the expected amount or count in the journey based on the fixture and product rule. This catches output that repeats an earlier result.
 
-The command returns 0 when all steps pass, 1 when a journey fails, and 2 for setup problems. Read the JSON verdict, the first failed step per size and any uncaught page errors. Later steps in that viewport are skipped after a failure. Use `--evidence-dir` with a new directory to capture failures and steps marked with `"capture": true`. Reports include journey and step names, verdicts and evidence filenames. They omit field values, page text and console details. Use non-sensitive step names. Store optional screenshots privately.
+The command returns 0 when all steps pass, 1 when a journey fails, and 2 for setup problems. Read the JSON verdict, the first failed step per size and any uncaught page errors. Later steps in that viewport are skipped after a failure. Use `--evidence-dir` with a new directory to capture failures and steps marked with `"capture": true`. Reports include journey and step names, verdicts, optional geometry and evidence filenames. They omit field values, page text and console details. Use non-sensitive step names. Store optional screenshots privately.
 
 Interpret the runner verdict using the [observable behavior checks](create-improve.md#verify-observable-behavior). A locator timeout can reflect a valid change in component structure. Resolve ambiguity against the live interface and rerun the same outcome with an appropriate locator or test tool. Keep the task assertion and any required interaction semantics. Mark the result **Unverified** if the available evidence cannot establish what a user would experience.
 

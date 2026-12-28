@@ -14,7 +14,7 @@ Sketch a second structural option when the user requests alternatives or a speci
 
 ### First render
 
-Build the chosen direction within scope. Use the selected recipes and the [build and render checks](create-improve.md#build-render-exercise-correct-and-recheck) to capture the first render and important states. Run available [automated measurements](measurements.md) for the actual states, sizes and platform. Save the first captures and measurements for revision.
+Build the chosen direction within scope. Use the selected recipes and the [build and render checks](create-improve.md#build-render-exercise-correct-and-recheck) to capture the first render and important states. Run available [automated measurements](measurements.md) for the actual states, sizes and platform. Establish a working first task path using the build and render checks before forming a visual verdict. A static artifact supplies rendered evidence and leaves runtime unverified. Save matched captures and measurements for revision.
 
 Run a separate [persona journey](persona-journeys.md) for a complex task where success depends on unaided discovery, a decision across steps, recovery after a consequential failure, or return to saved work. Use direct state and interaction checks for a straightforward page or localized change. Honor explicit persona requests. Record the reason for running or skipping the separate journey.
 
@@ -36,7 +36,7 @@ When a fresh reviewer is unavailable, run the same rendered review yourself. Rec
 
 ## Revision
 
-Review the first-render evidence and any critic findings in a revision pass, even when the critic was skipped. Make supported, scoped changes or record why the composition is ready as rendered. Keep the user's requested constraints and working task paths. Record why a material suggestion was deferred or left unverified. For hierarchy changes, capture matching renders and record which cue now leads, what changed its relative prominence, and whether users can still find secondary actions and recognize the state.
+Review the first-render evidence and any critic findings in a revision pass, even when the critic was skipped. Make supported, scoped changes or record why the composition is ready as rendered. Preserve an effective treatment when the only difference is a relative style preference. Keep the user's requested constraints and working task paths. Record why a material suggestion was deferred or left unverified. For hierarchy changes, capture matching renders and record which cue now leads, what changed its relative prominence, and whether users can still find secondary actions and recognize the state.
 
 Follow the [build, render and verification loop](create-improve.md#build-render-exercise-correct-and-recheck). Recheck the same states and sizes after changes. Rerun an applicable persona journey when revision affects the observed path. Exercise affected behavior, run available automated measurements at each affected condition, and run available tests. Run the [final visual review](#final-visual-review) before handoff.
 

@@ -27,6 +27,14 @@ Check side effects before acting. Typing can autosave, expanding can initiate ne
 
 For each material transition, record the starting condition, trigger, visible response, and outcome. Follow failures through safe retry, correction, cancellation, or back navigation. Check the applicable path back to a usable state, including retained input or selection, focus, reading position, and whether users can tell what happened. Use UX-04, UX-05, UX-06, UX-12, and SCREEN-11.
 
+For transitions that affect a shared decision or result, specify what must change together, what must persist, and which old information must disappear. Compare the visible object, controls, scope, values with units, and stored result when applicable. Derive expected values independently from the fixture and the product rule.
+
+| Behavior in scope | Exercise and compare |
+|---|---|
+| Computed result with reset | Change inputs, save if supported, reset, and enter different inputs. Compare active inputs, dependent totals, units, and feedback at each step. |
+| Scoped list or report | Switch scope and return. Compare the heading, underlying records, totals, available actions, and any work saved for that scope. |
+| Editing with review | Trigger validation, correct it, review, go back, and apply. Verify the proposed and committed values belong to the active item. Check that stale errors and preview-only values are absent when their mode ends. |
+
 Choose combinations by user impact and how likely the conditions are to occur together. For example, test an expanded list of several errors at a narrow width with long labels or values. Follow the path from opening the list to correcting an error and returning to the list. Check that error text remains readable and users can reach the relevant actions. Prioritize combinations that can hide a required control, lose progress, or obscure the outcome of a consequential action.
 
 ## Report coverage

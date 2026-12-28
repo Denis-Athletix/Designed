@@ -107,6 +107,49 @@ STEPS = [
 ]
 
 
+RECORD_FIXTURE = """<!doctype html>
+<meta charset="utf-8">
+<style>
+  .proposal { display: none }
+  .record { padding: 10px; width: 260px }
+  .cover { position: absolute; top: 32px; left: 55px }
+  @media (max-width: 480px) {
+    .proposal[data-open] { display: contents }
+  }
+</style>
+<div class="record" data-testid="active">
+  <h1 data-testid="identity">Parcel <span>C12</span></h1>
+  <p data-testid="trigger">For every delivery</p>
+  <p data-testid="delay">120 <span>ms</span><span hidden>500 s</span></p>
+  <div class="proposal" data-testid="proposal"><span>Draft amount</span></div>
+  <button class="cover" onclick="this.nextElementSibling.hidden = false">Save timing</button>
+  <p data-testid="feedback" hidden>Parcel C12 saved</p>
+</div>
+<div class="record" data-testid="other">
+  <h2 data-testid="identity">Parcel C34</h2>
+  <p data-testid="delay">120 ms</p>
+  <span data-testid="proposal">Active proposal in a different record</span>
+</div>"""
+RECORD = {"testId": "active"}
+READY = {"content": RECORD, "action": {"role": "button", "name": "Save timing"}}
+GEOMETRY = {
+    "container": '[data-testid="active"]', "decision": '[data-testid="active"] h1',
+    "action": "button.cover", "feedback": '[data-testid="feedback"]',
+}
+
+
+def scoped(test_id, scope=RECORD):
+    return {"testId": test_id, "within": scope}
+
+
+RECORD_STEPS = [
+    expect("Active identity", "semantic-text", scoped("identity"), "parcel c12"),
+    expect("Trigger meaning", "semantic-text", scoped("trigger"), ["Per delivery", "For every delivery"]),
+    expect("Active delay with units", "semantic-text", scoped("delay"), "120 ms"),
+    expect("Preview gone", "no-visible-text", scoped("proposal")),
+]
+
+
 class WebJourneyTests(unittest.TestCase):
     def invoke(self, plan, source=FIXTURE, url=None, sizes="390x844,1280x800", evidence=False, result_check=None):
         with TemporaryDirectory(prefix="designed-journey-") as directory:
@@ -174,6 +217,72 @@ class WebJourneyTests(unittest.TestCase):
         run = self.invoke(unchecked)
         self.assertEqual(run.returncode, 2)
         self.assertIn("must end with an assertion", run.stderr)
+
+    def test_observer_scopes_rendered_facts_and_catches_wrong_data_or_visible_stale_preview(self):
+        plan = {"title": "Current record", "ready": READY, "steps": RECORD_STEPS}
+        run = self.invoke(plan, RECORD_FIXTURE)
+        self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+
+        cases = (
+            ("Wrong identity", "Parcel <span>C12</span>", "Parcel <span>C34</span>", RECORD_STEPS[0]["name"]),
+            ("Wrong units despite correct neighbor", "120 <span>ms</span>", "120 <span>s</span>",
+             RECORD_STEPS[2]["name"]),
+            ("Visible children of boxless preview", 'class="proposal" data-testid',
+             'class="proposal" data-open data-testid', RECORD_STEPS[3]["name"]),
+        )
+        for name, original, changed, failure in cases:
+            with self.subTest(name=name):
+                result = self.invoke(plan, RECORD_FIXTURE.replace(original, changed), sizes="390x844")
+                self.assertEqual(result.returncode, 1, result.stderr or result.stdout)
+                self.assertEqual(json.loads(result.stdout)["runs"][0]["steps"][-1]["name"], failure)
+
+    def test_absent_scope_cannot_pass_absence_check(self):
+        steps = [expect("Preview gone", "no-visible-text", scoped("proposal", {"testId": "missing"}))]
+        run = self.invoke({"title": "Missing record", "steps": steps}, RECORD_FIXTURE, sizes="390x844")
+        self.assertEqual(run.returncode, 1, run.stderr or run.stdout)
+        self.assertEqual(json.loads(run.stdout)["runs"][0]["steps"][0]["failure"], "assertion-unmet")
+
+    def test_ready_gate_precedes_interactions(self):
+        run = self.invoke({"title": "Initial record", "ready": READY, "steps": RECORD_STEPS},
+                          RECORD_FIXTURE.replace("<button class", "<button disabled class"), sizes="390x844")
+        self.assertEqual(run.returncode, 1, run.stderr or run.stdout)
+        result = json.loads(run.stdout)["runs"][0]
+        self.assertEqual(result["failure"], "initial-task-not-ready")
+        self.assertEqual(result["ready"], {"content": True, "action": False})
+        self.assertEqual(result["steps"], [])
+
+    def test_measures_initial_and_confirmed_geometry(self):
+        steps = [
+            action("Initial geometry", "measure", value=GEOMETRY),
+            action("Save timing", "click", READY["action"]),
+            action("Result geometry", "measure", value=GEOMETRY),
+            expect("Result confirmed", "semantic-text", scoped("feedback"), "Parcel C12 saved"),
+        ]
+        run = self.invoke({"title": "Measured transition", "ready": READY, "steps": steps}, RECORD_FIXTURE)
+        self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+        self.assertNotIn("Parcel C12 saved", run.stdout)
+        for result in json.loads(run.stdout)["runs"]:
+            first = result["steps"][0]["geometry"]
+            after = result["steps"][2]["geometry"]
+            self.assertEqual(first["unit"], "css-px")
+            self.assertEqual(first["samples"]["container"]["contentWidth"], 260)
+            self.assertEqual(first["samples"]["feedback"]["reason"], "no-visible-box")
+            self.assertIn(["decision", "action"], [pair["roles"] for pair in first["intersections"]])
+            self.assertTrue(first["textIntersections"])
+            self.assertEqual(after["samples"]["feedback"]["viewportIntersection"], 1)
+
+    def test_rejects_invalid_semantic_and_geometry_specs_before_browser_setup(self):
+        broken = (
+            {"ready": {"content": RECORD}},
+            {"steps": [expect("No aliases", "semantic-text", scoped("identity"), [])]},
+            {"steps": [expect("Nested scope", "visible", scoped("identity", scoped("other")))]},
+            {"steps": [action("Missing container", "measure", value={"action": ".cover"}), RECORD_STEPS[0]]},
+        )
+        for fields in broken:
+            with self.subTest(fields=fields):
+                run = self.invoke({"title": "Validation", "steps": RECORD_STEPS, **fields}, RECORD_FIXTURE)
+                self.assertEqual(run.returncode, 2, run.stderr)
+                self.assertNotIn("Could not launch Chromium", run.stderr)
 
     def test_loopback_paths_work_and_redirects_are_not_followed(self):
         requests = []
