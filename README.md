@@ -44,9 +44,13 @@ Designed checks what draws attention first in each important state. It compares 
 
 The [implementation workflow](designed/references/create-improve.md#build-render-exercise-correct-and-recheck) builds and renders the result at relevant narrow and wide sizes, exercises applicable states, measures the layout and rechecks corrections. Designed reports the widths and states actually checked and marks verification gaps.
 
+[Motion Design](designed/references/motion.md) covers scroll-driven motion, navigation that changes shape, shared elements across views, and stacked cards and animated carousels. Designed uses the matching rules in Create, Improve and Audit. It checks whether controls remain reachable and tasks work with reduced motion.
+
 ## Automatic updates
 
 Each Designed task checks the `main` branch of `Denis-Athletix/Designed` on GitHub. The updater uses Git and Python 3.10 or later. It runs from the installed skill. An intact installed copy can be replaced with the upstream files after they match the published manifest. A skill linked to a dedicated Designed checkout can update when the checkout is on a clean `main` and Git can fast-forward it. Modified installations and checkouts keep their local changes. If the network or update is unavailable, the task uses the installed version.
+
+If an automatic update skips a standalone D24 installation on macOS, first compare the installed files with the original D24 release. Preserve any local edits. If the only differences are regular Finder-generated `.DS_Store` files, move those files outside the skill directory. Then start another Designed task to retry the update. The repository already ignores untracked `.DS_Store` files in Git checkouts.
 
 The publisher's new instructions and scripts can become active in your next review. Install Designed from this upstream only if you trust the repository to supply those files. Older installations without the updater need a one-time reinstall using the installation command above.
 
@@ -102,7 +106,7 @@ These are prompts to the agent. You can specify a screen, task, device, state an
 | `designed consistency` | Comparable controls and patterns across screens |
 | `designed verify` | Read-only rechecks by original finding number |
 
-The [skill](designed/SKILL.md) draws on 152 rules and 18 [Anti-Slop checks](designed/references/anti-slop.md). The [UX research guide](designed/references/research.md) explains how to record observations, test hypotheses, reduce interview bias, and synthesize patterns without losing exceptions. The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, variant naming and coverage, adaptation to container width, and design handoff. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
+The [skill](designed/SKILL.md) draws on 160 rules and 19 [Anti-Slop checks](designed/references/anti-slop.md). The [UX research guide](designed/references/research.md) explains how to record observations, test hypotheses, reduce interview bias, and synthesize patterns without losing exceptions. The [Design Systems rulebook](designed/references/design-systems.md) covers shared tokens, themes, variant naming and coverage, adaptation to container width, and design handoff. [Media & Playback](designed/references/media.md) covers media controls, audio previews, live transcripts, and image magnification. A pattern becomes a finding only when the agent can explain its effect. A divider that keeps rows legible can stay.
 
 ## Verify audit coverage
 
@@ -146,6 +150,8 @@ node designed/scripts/measure-web.cjs --sizes 390x844,1280x800 examples/before.h
 The runner writes JSON and uses a fresh browser context. It flags local clipping, sidebar space for a complete record and its actions, and content overlap with fixed bottom navigation. It also flags unusual button sizes among peers, icon and text misalignment, and repeated sample values or images.
 
 Additional checks flag floating labels over field values, actions outside their rows, obstructed open menus, and a carousel indicator that disagrees with its visible slide. Comparing two rendered states with `--primary-selector` and `--compare-with` can reveal shifts in neighboring elements. Further candidates cover icon scale, similar colors with distinct values, competing accents, mobile menu alignment, and weekday labels missing from a visible calendar. The runner can also detect unusual avatar proportions, dialog header collisions, and clipping under fixed size constraints. A multi-width run can compare corner action insets, and pixel sampling can reveal carousel control contrast issues on the visible slide or overlay text contrast issues at sampled video frames. The runner can also flag clipped sheet headers and selected options, shifts between onboarding steps, and hit areas that move during hover in a trusted fixture. Additional candidates cover clipped banner actions, custom list marker alignment, text contrast regressions between light and dark themes, and contrast loss in neighboring items during hover.
+
+The web probe also flags dense shadows, similar colors, and inconsistent SVG icon occupancy. The runner reports scroll-driven CSS candidates. It can check a reduced-motion variant with `--motion-check` and sample hover and keyboard-focus tooltip timing with `--tooltip-trigger` on an isolated inspection page. Confirm automated signals against the task and record unavailable evidence. [Measurement guide](designed/references/measurements.md).
 
 Check long button labels, fixed actions covering content, and decorative underlines that no longer fit their text. Compare multiple viewport widths to catch broken grid layouts.
 

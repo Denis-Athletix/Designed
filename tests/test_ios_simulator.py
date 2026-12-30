@@ -16,6 +16,7 @@ RUNNER = ROOT / "designed" / "scripts" / "measure-ios.py"
 FIXTURE = ROOT / "tests" / "iOSFixture.swift"
 TEST_UDID = os.environ.get("DESIGNED_TEST_UDID")
 TEST_AXE = os.environ.get("DESIGNED_TEST_AXE")
+SIMULATOR_TIMEOUT = 180
 
 
 @unittest.skipUnless(TEST_UDID, "Set DESIGNED_TEST_UDID to an authorized, booted test simulator")
@@ -62,6 +63,25 @@ class IOSSimulatorTests(unittest.TestCase):
         self.run_checked("codesign", "--force", "--sign", "-", str(app))
         return app
 
+    def install_fixture(self, simctl, udid, app, bundle_id):
+        uninstall = (*simctl, "uninstall", udid, bundle_id)
+        try:
+            try:
+                self.run_checked(*simctl, "install", udid, str(app), timeout=SIMULATOR_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                # CoreSimulator may finish installing after the simctl client times out.
+                container = subprocess.run(
+                    (*simctl, "get_app_container", udid, bundle_id, "app"),
+                    capture_output=True, text=True, timeout=60,
+                )
+                if container.returncode != 0 or not container.stdout.strip():
+                    raise
+        except (AssertionError, subprocess.TimeoutExpired):
+            # Attempt cleanup even if we could not confirm the fixture was installed.
+            self.addCleanup(subprocess.run, uninstall, capture_output=True, timeout=SIMULATOR_TIMEOUT)
+            raise
+        self.addCleanup(self.run_checked, *uninstall, timeout=SIMULATOR_TIMEOUT)
+
     def read_report(self, command, *args):
         result = self.run_checked(*command, *args, timeout=300)
         self.assertNotIn("fixture-private-", result.stdout)
@@ -74,9 +94,9 @@ class IOSSimulatorTests(unittest.TestCase):
         simctl = ("xcrun", "simctl")
         with TemporaryDirectory() as directory:
             app = self.build_fixture(directory, bundle_id)
-            self.run_checked(*simctl, "install", udid, str(app))
-            self.addCleanup(self.run_checked, *simctl, "uninstall", udid, bundle_id)
-            self.run_checked(*simctl, "launch", udid, bundle_id)
+            self.run_checked(*simctl, "bootstatus", udid, timeout=SIMULATOR_TIMEOUT)
+            self.install_fixture(simctl, udid, app, bundle_id)
+            self.run_checked(*simctl, "launch", udid, bundle_id, timeout=SIMULATOR_TIMEOUT)
             command = (sys.executable, str(RUNNER), "--udid", udid, "--bundle-id", bundle_id)
             if TEST_AXE:
                 command += ("--axe", TEST_AXE)

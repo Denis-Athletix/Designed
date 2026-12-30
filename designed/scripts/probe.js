@@ -2282,6 +2282,122 @@
     }
   };
 
+  const shadowDensity = [];
+  const visibleShadows = new Map();
+  const svgIconOccupancy = [];
+  const inspectShadowDensity = ({ element, css, ancestors }) => {
+    if (forcedColors || element.matches(":focus-within") ||
+        element.closest(paintStates) || ancestors.some(node => blockEffects(style(node)))) return;
+    const box = clippedVisibleBox(element);
+    if (!box || box.width < 16 || box.height < 12 ||
+        box.width * box.height < box.rect.width * box.rect.height / 2) return;
+    if (css.boxShadow === "none") return;
+    const layers = shadowLayers(css.boxShadow).filter(({ rgba, inset, x, y, blur, spread }) =>
+      !inset && rgba[3] >= 0.08 && Math.max(Math.abs(x), Math.abs(y), blur, spread) >= 1);
+    visibleShadows.set(element, layers);
+    if (layers.length >= 3 && shadowDensity.length < reviewLimit) {
+      shadowDensity.push({ selector: path(element), kind: "stacked", layerCount: layers.length, layers });
+    }
+  };
+  const inspectRepeatedShadows = (parent, children) => {
+    if (shadowDensity.length >= reviewLimit || children.length < 3 || children.length > 48 ||
+        reviewedChildCounts.get(parent) !== parent.childElementCount) return;
+    const groups = new Map();
+    for (const { element, css } of children) {
+      const layers = visibleShadows.get(element);
+      if (!layers?.length) continue;
+      const key = JSON.stringify([element.localName, element.getAttribute("role"), css.position, layers]);
+      if (!groups.has(key)) groups.set(key, { layers, members: [] });
+      groups.get(key).members.push(element);
+    }
+    for (const { layers, members } of groups.values()) {
+      if (shadowDensity.length >= reviewLimit) break;
+      if (members.length < 3) continue;
+      const peers = children.filter(({ element, css }) => element.localName === members[0].localName &&
+        element.getAttribute("role") === members[0].getAttribute("role") &&
+        css.position === style(members[0]).position && clippedVisibleBox(element));
+      if (members.length / peers.length < 0.6) continue;
+      shadowDensity.push({
+        selector: path(parent), kind: "repeated", count: members.length, peerCount: peers.length,
+        layerCount: layers.length, layers, sampleSelectors: members.slice(0, 3).map(path)
+      });
+    }
+  };
+
+  const svgGeometryTags = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
+  function svgInkBox(svg) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let total = 0;
+    const tree = document.createTreeWalker(svg, NodeFilter.SHOW_ELEMENT);
+    for (let shape = tree.nextNode(); shape; shape = tree.nextNode()) {
+      if (++total > 48) return null;
+      if (shape.matches("title, desc, g")) {
+        if (shape.matches("g") && blockEffects(style(shape))) return null;
+        continue;
+      }
+      if (!svgGeometryTags.has(shape.localName)) return null;
+      const css = style(shape);
+      if (!shape.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (blockEffects(css) || css.vectorEffect !== "none" || css.markerStart !== "none" ||
+          css.markerMid !== "none" || css.markerEnd !== "none" || css.fill.startsWith("url(") ||
+          css.stroke.startsWith("url(")) return null;
+      const painted = value => value !== "none" && (color(value)?.[3] ?? 1) > 0;
+      const fill = shape.localName !== "line" && painted(css.fill) && Number(css.fillOpacity) > 0;
+      const stroke = painted(css.stroke) && Number(css.strokeOpacity) > 0 ? parseFloat(css.strokeWidth) : 0;
+      if (!Number.isFinite(stroke) || (stroke && !/px$/.test(css.strokeWidth))) return null;
+      if (!fill && !stroke) continue;
+      const matrix = shape.getScreenCTM();
+      if (!matrix) return null;
+      const { x, y, width, height } = shape.getBBox();
+      if (!stroke && (!width || !height)) continue;
+      const strokeX = stroke / 2 * Math.hypot(matrix.a, matrix.c);
+      const strokeY = stroke / 2 * Math.hypot(matrix.b, matrix.d);
+      for (const point of [new DOMPoint(x, y), new DOMPoint(x + width, y),
+        new DOMPoint(x, y + height), new DOMPoint(x + width, y + height)]) {
+        const projected = point.matrixTransform(matrix);
+        left = Math.min(left, projected.x - strokeX);
+        top = Math.min(top, projected.y - strokeY);
+        right = Math.max(right, projected.x + strokeX);
+        bottom = Math.max(bottom, projected.y + strokeY);
+      }
+    }
+    return right > left && bottom > top ? { left, top, right, bottom } : null;
+  }
+
+  const inspectSvgIcon = ({ element, css, ancestors }) => {
+    if (svgIconOccupancy.length >= reviewLimit || forcedColors || !(element instanceof SVGSVGElement) ||
+        element.ownerSVGElement ||
+        !element.closest(buttonSelector + ", a[href], [role~=link]") ||
+        ancestors.some(node => blockEffects(style(node)) || transformed(style(node))) ||
+        sides.some(side => parseFloat(css["border" + side + "Width"]) || parseFloat(css["padding" + side]))) return;
+    const box = clippedVisibleBox(element);
+    if (!box || box.width < 12 || box.height < 12 || box.width > 48 || box.height > 48 ||
+        box.width !== box.rect.width || box.height !== box.rect.height) return;
+    const ink = svgInkBox(element);
+    if (!ink) return;
+    const left = Math.max(ink.left, box.rect.left);
+    const top = Math.max(ink.top, box.rect.top);
+    const right = Math.min(ink.right, box.rect.right);
+    const bottom = Math.min(ink.bottom, box.rect.bottom);
+    if (left >= right || top >= bottom) return;
+    const x = (right - left) / box.width;
+    const y = (bottom - top) / box.height;
+    const offsetX = (left + right) / 2 - (box.rect.left + box.width / 2);
+    const offsetY = (top + bottom) / 2 - (box.rect.top + box.height / 2);
+    const small = Math.max(x, y) < 0.65;
+    const offCenter = Math.abs(offsetX) > 0.12 * box.width || Math.abs(offsetY) > 0.12 * box.height;
+    if (small || offCenter) svgIconOccupancy.push({
+      selector: path(element), status: "candidate", small, offCenter,
+      slot: { width: round(box.width), height: round(box.height) },
+      inkBounds: { x: round(left - box.rect.left), y: round(top - box.rect.top),
+        width: round(right - left), height: round(bottom - top) },
+      occupancy: { x: round(x), y: round(y) }, centerOffset: { x: round(offsetX), y: round(offsetY) }
+    });
+  };
+
   const nearDuplicateColors = [];
   const accentColorOveruse = [];
   const paintStates = [
@@ -2345,8 +2461,12 @@
       const fill = css.backgroundClip === "border-box" ? opaquePaint(css.backgroundColor) : null;
       const foreground = ownText && css.textShadow === "none" && parseFloat(css.webkitTextStrokeWidth) === 0 &&
         (!css.webkitTextFillColor || css.webkitTextFillColor === css.color) ? opaquePaint(css.color) : null;
-      if (!ownText && !isControl && !fill) continue;
-      peers.push({ entry, fill, foreground });
+      const borderPaint = css.borderTopColor;
+      const border = css.borderImageSource === "none" && sides.every(side =>
+        css["border" + side + "Color"] === borderPaint && css["border" + side + "Style"] === "solid" &&
+        parseFloat(css["border" + side + "Width"]) >= 1) ? opaquePaint(borderPaint) : null;
+      if (!ownText && !isControl && !fill && !border) continue;
+      peers.push({ entry, fill, foreground, border, ownText });
     }
 
     const groups = new Map();
@@ -2368,6 +2488,7 @@
       for (const peer of peers) {
         samplePaint(peer, peer.fill, "fill");
         samplePaint(peer, peer.foreground, "foreground");
+        samplePaint(peer, peer.border, "border");
       }
       for (const { kind, colors } of groups.values()) {
         const samples = [...colors.values()];
@@ -2381,6 +2502,7 @@
             if (distance > 0.02) continue;
             nearDuplicateColors.push({
               selector: path(parent), paint: kind, distance: Math.round(distance * 10000) / 10000,
+              colors: [a.rgb.slice(0, 3), b.rgb.slice(0, 3)],
               sampleCounts: [first.examples.length, second.examples.length],
               sampleSelectors: [path(first.examples[0]), path(second.examples[0])]
             });
@@ -2389,9 +2511,10 @@
       }
     }
 
-    if (accentColorOveruse.length >= reviewLimit || peers.length < 3) return;
+    const accentPeers = peers.filter(({ entry, fill, ownText }) => ownText || entry.isControl || fill);
+    if (accentColorOveruse.length >= reviewLimit || accentPeers.length < 3) return;
     const emphases = [];
-    for (const { entry, fill, foreground } of peers) {
+    for (const { entry, fill, foreground } of accentPeers) {
       const { css, element, isControl } = entry;
       const prominentText = !element.matches("a[href], [role~=link]") &&
         (isControl || Number.parseFloat(css.fontSize) >= 18 || Number(css.fontWeight) >= 600);
@@ -2409,9 +2532,9 @@
       const family = emphases.filter(({ hue }) => Math.acos(Math.cos(hue - reference.hue)) <= angularLimit);
       if (family.length > strongest.length) strongest = family;
     }
-    if (strongest.length < 3 || strongest.length / peers.length < 0.6) return;
+    if (strongest.length < 3 || strongest.length / accentPeers.length < 0.6) return;
     accentColorOveruse.push({
-      selector: path(parent), peerCount: peers.length, accentCount: strongest.length,
+      selector: path(parent), peerCount: accentPeers.length, accentCount: strongest.length,
       fillCount: strongest.filter(({ kind }) => kind === "fill").length,
       sampleSelectors: strongest.slice(0, 5).map(({ element }) => path(element))
     });
@@ -2804,6 +2927,8 @@
     const { element, css } = entry;
     if (isScrollRegion(element, css)) inspectScrollRegion(entry);
     inspectComponentOverflow(entry);
+    inspectShadowDensity(entry);
+    inspectSvgIcon(entry);
     inspectBannerAction(entry);
     inspectListMarker(entry);
     inspectAvatar(entry);
@@ -2834,6 +2959,7 @@
   for (const [parent, children] of reviewChildren) {
     if (!parent) continue;
     inspectColorPeers(parent, children);
+    inspectRepeatedShadows(parent, children);
     inspectPeerButtons(parent, children);
     inspectRepeatedContent(parent, children);
     const dividers = new Map();
@@ -2884,6 +3010,7 @@
     measurements,
     reviewSignals: {
       tabPanelMismatches, impossibleCalendarDates, carouselIndicatorMismatch, nearDuplicateColors, accentColorOveruse,
+      shadowDensity, svgIconOccupancy,
       nestedRadii, headingWrap, mobileMetadataReadability, scrollRegions, repeatedDividers, repeatedFrames, redundantSeparation, accentEdges, nestedFrames, redundantSelection,
       componentOverflow, buttonSizeOutliers, iconTextAlignment, repeatedContent, fixedBottomNavigation,
       truncatedText, topHeaderObstruction, mapMarkerOverlap, cardDimensionOutliers,

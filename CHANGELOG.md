@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add Motion Design rules for scroll-driven effects, morphing navigation, shared elements across views, and stacked cards and animated carousels. Route applicable patterns in Create, Improve and Audit. Check task continuity and reduced-motion paths.
+- Add checks for primary destinations at wide widths, useful footer links, missing-page recovery, available cash versus debt, and optional rewards tied to sign-up or checkout.
+- Refine guidance for embedded loading, tooltips, responsive navigation and content, visual styling, and commerce decisions. Add an Anti-Slop check for redundant text above headings.
+- Extend web measurement with shadow density, similar colors, SVG icon occupancy, and scroll-driven animation candidates. Add opt-in reduced-motion and tooltip timing checks.
+- Ignore regular Finder `.DS_Store` metadata in package validation, standalone updates, and installation smoke checks.
+- Measure tooltip opening only when part of the tooltip is visible and unobstructed.
+- Track the same animation target under reduced motion when CSS changes its animated properties.
+
 - Choose the decisive information for each task state. Measure narrow layouts around that information, the next action and feedback. Preserve effective visual treatments.
 - Verify functional startup and the first task path before visual review. Check that dependent values update together, stale information disappears, and completion confirms the actual result.
 - Record how a persona finds the deciding fact and which detours the decision requires.

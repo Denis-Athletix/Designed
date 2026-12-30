@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -28,6 +29,14 @@ def manifest(payload):
     (payload / "manifest.json").write_text(json.dumps(files), encoding="utf-8")
 
 
+def load_updater(path):
+    spec = importlib.util.spec_from_file_location("designed_update", path)
+    updater = importlib.util.module_from_spec(spec)
+    with patch.object(sys, "dont_write_bytecode", True):
+        spec.loader.exec_module(updater)
+    return updater
+
+
 class UpdaterTests(unittest.TestCase):
     def setUp(self):
         if not shutil.which("git"):
@@ -45,9 +54,7 @@ class UpdaterTests(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
-        spec = importlib.util.spec_from_file_location("designed_update", UPDATER)
-        self.updater = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.updater)
+        self.updater = load_updater(UPDATER)
         remote = patch.object(self.updater, "UPSTREAM", self.upstream.as_uri())
         remote.start()
         self.addCleanup(remote.stop)
@@ -144,6 +151,122 @@ class UpdaterTests(unittest.TestCase):
         self.assert_status(self.updater.update(self.installed), "skipped")
         self.assertTrue(skill.is_symlink())
         self.assertEqual(target.read_text(encoding="utf-8"), "# Original rules\n")
+
+    def test_finder_metadata_does_not_block_update(self):
+        self.commit("Updated rules")
+        for directory in (self.installed, self.installed / "scripts"):
+            (directory / ".DS_Store").write_bytes(b"local Finder metadata")
+
+        self.assert_status(self.updater.update(self.installed), "updated")
+        self.assert_rules(self.installed, "Updated rules")
+
+    def test_finder_metadata_name_does_not_hide_other_entries(self):
+        self.commit("Updated rules")
+        entry = self.installed / ".DS_Store"
+        entry.symlink_to(self.installed / "SKILL.md")
+        self.assert_status(self.updater.update(self.installed), "skipped")
+        self.assertTrue(entry.is_symlink())
+        entry.unlink()
+
+        entry.mkdir()
+        nested = entry / "local.txt"
+        nested.write_text("keep me", encoding="utf-8")
+        self.assert_status(self.updater.update(self.installed), "skipped")
+        self.assertEqual(nested.read_text(encoding="utf-8"), "keep me")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "Requires named pipes")
+    def test_finder_metadata_name_does_not_hide_fifo(self):
+        self.commit("Updated rules")
+        fifo = self.installed / ".DS_Store"
+        os.mkfifo(fifo)
+        self.assert_status(self.updater.update(self.installed), "skipped")
+        self.assertTrue(fifo.exists())
+
+    def test_release_upgrade_from_d24(self):
+        baseline = os.environ.get("DESIGNED_TEST_D24_REF")
+        if not baseline:
+            self.skipTest("Set DESIGNED_TEST_D24_REF to the D24 release commit")
+        baseline = self.git(ROOT, "rev-parse", "--verify", f"{baseline}^{{commit}}")
+        self.upstream = self.directory / "release-upstream"
+        self.git(self.directory, "clone", "--no-checkout", str(ROOT), str(self.upstream))
+        self.git(self.upstream, "checkout", "-B", "main", baseline)
+        checkout = self.checkout()
+        checkout_payload = checkout / "designed"
+        checkout_updater = load_updater(checkout_payload / "scripts" / "update.py")
+
+        shutil.rmtree(self.installed)
+        shutil.copytree(checkout_payload, self.installed)
+        previous_updater = load_updater(self.installed / "scripts" / "update.py")
+        previous_manifest = (self.installed / "manifest.json").read_bytes()
+        previous_rules = (self.installed / "SKILL.md").read_bytes()
+
+        # Build the current manifest in a temporary release copy.
+        release = self.directory / "release"
+        release.mkdir()
+        for path in (*ROOT.glob("*.md"), ROOT / "LICENSE", ROOT / "package.json",
+                     ROOT / "package-lock.json"):
+            shutil.copyfile(path, release / path.name)
+        for name in ("designed", "docs", "examples", "scripts"):
+            if (ROOT / name).is_dir():
+                shutil.copytree(ROOT / name, release / name, symlinks=True)
+        for directory in (release / "designed", release / "designed" / "scripts"):
+            (directory / ".DS_Store").write_bytes(b"local Finder metadata")
+        validation = subprocess.run(
+            [sys.executable, str(release / "scripts" / "validate.py"), "--write-manifest"],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+        self.assertEqual(validation.returncode, 0, validation.stderr)
+        candidate = release / "designed"
+        current_manifest = (candidate / "manifest.json").read_bytes()
+        self.assertNotEqual(current_manifest, previous_manifest)
+        self.assertNotIn(b".DS_Store", current_manifest)
+
+        published = self.upstream / "designed"
+        shutil.rmtree(published)
+        shutil.copytree(candidate, published, ignore=shutil.ignore_patterns(".DS_Store", "__pycache__"))
+        self.git(self.upstream, "add", "designed")
+        self.git(self.upstream, "commit", "-m", "Publish candidate package")
+        candidate_head = self.git(self.upstream, "rev-parse", "HEAD")
+
+        rules = self.installed / "SKILL.md"
+        edited_rules = previous_rules + b"\nLocal edits\n"
+        with patch.object(previous_updater, "UPSTREAM", self.upstream.as_uri()):
+            rules.write_bytes(edited_rules)
+            self.assert_status(previous_updater.update(self.alias), "skipped")
+            self.assertEqual(rules.read_bytes(), edited_rules)
+            self.assertEqual((self.installed / "manifest.json").read_bytes(), previous_manifest)
+
+            rules.write_bytes(previous_rules)
+            metadata = self.installed / ".DS_Store"
+            metadata.write_bytes(b"local Finder metadata")
+            self.assert_status(previous_updater.update(self.alias), "skipped")
+            self.assertEqual(metadata.read_bytes(), b"local Finder metadata")
+            metadata.unlink()
+
+            self.assert_status(previous_updater.update(self.alias), "updated")
+            self.assertTrue(self.alias.is_symlink())
+            self.assertEqual((self.alias / "manifest.json").read_bytes(), current_manifest)
+            self.assertEqual(rules.read_bytes(), (published / "SKILL.md").read_bytes())
+            self.assertEqual(
+                (self.alias / "scripts" / "update.py").read_bytes(), UPDATER.read_bytes(),
+            )
+        checkout_rules = checkout_payload / "SKILL.md"
+        with patch.object(checkout_updater, "UPSTREAM", self.upstream.as_uri()):
+            checkout_rules.write_bytes(edited_rules)
+            self.assert_status(checkout_updater.update(checkout_payload), "skipped")
+            self.assertEqual(checkout_rules.read_bytes(), edited_rules)
+            self.assertEqual(self.git(checkout, "rev-parse", "HEAD"), baseline)
+
+            self.git(checkout, "restore", "designed/SKILL.md")
+            self.assert_status(checkout_updater.update(checkout_payload), "updated")
+            self.assertEqual(self.git(checkout, "rev-parse", "HEAD"), candidate_head)
+            self.assertEqual((checkout_payload / "manifest.json").read_bytes(), current_manifest)
+            self.assertEqual(self.git(checkout, "status", "--porcelain"), "")
+
+        for payload in (self.alias, checkout_payload):
+            current_updater = load_updater(payload / "scripts" / "update.py")
+            with patch.object(current_updater, "UPSTREAM", self.upstream.as_uri()):
+                self.assert_status(current_updater.update(payload), "current")
 
     def test_invalid_local_manifest_keeps_payload(self):
         self.commit("Updated rules")

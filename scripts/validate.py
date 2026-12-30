@@ -12,7 +12,9 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "designed"
 MANIFEST = SKILL / "manifest.json"
-RULE_FILES = ("commerce", "controls", "design-systems", "media", "rules", "screen", "ux", "workflows")
+RULE_FILES = (
+    "commerce", "controls", "design-systems", "media", "motion", "rules", "screen", "ux", "workflows",
+)
 RULE_ID = r"[A-Z][A-Z0-9]*-\d{2}"
 REFERENCE = re.compile(r"\b[A-Z][A-Z0-9]*-\d+\b")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -184,7 +186,8 @@ def payload_files(directory):
             if path.name != "__pycache__":
                 yield from payload_files(path)
         elif path.is_file():
-            yield path
+            if path.name != ".DS_Store":
+                yield path
         else:
             raise ValueError(f"Unsupported item in the skill payload: {path.relative_to(SKILL)}")
 

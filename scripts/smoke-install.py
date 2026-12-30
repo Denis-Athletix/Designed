@@ -11,12 +11,19 @@ SKILLS_CLI = "1.12.1"
 
 
 def payload(directory):
-    """Read the distributable skill files, allowing local Python bytecode caches."""
-    return {
-        path.relative_to(directory): path.read_bytes()
-        for path in directory.rglob("*")
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
-    }
+    """Read the distributable skill files, excluding generated local metadata."""
+    files = {}
+    for path in directory.rglob("*"):
+        relative = path.relative_to(directory)
+        if path.is_symlink():
+            raise ValueError(f"Symlink in the skill payload: {relative}")
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise ValueError(f"Unsupported item in the skill payload: {relative}")
+        if "__pycache__" not in relative.parts and path.suffix != ".pyc" and path.name != ".DS_Store":
+            files[relative] = path.read_bytes()
+    return files
 
 
 def main():

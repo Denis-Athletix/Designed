@@ -12,7 +12,7 @@ RECIPE_IDS = re.compile(r"^- \*\*Rules\*\* — (.+)$", re.MULTILINE)
 FIELD_LINE = re.compile(r"^- \*\*(\w+)\*\* — ", re.MULTILINE)
 DETAIL_LINE = re.compile(r"^  - \*\*([^*]+)\*\* — ")
 RULE_FILES = (
-    "commerce", "controls", "design-systems", "media", "rules", "screen", "ux", "workflows",
+    "commerce", "controls", "design-systems", "media", "motion", "rules", "screen", "ux", "workflows",
 )
 MODE_RULES = {
     "create": (
@@ -28,6 +28,12 @@ MODE_RULES = {
         "SCREEN-01", "SCREEN-02", "SCREEN-12",
     ),
     "persona": ("UX-01", "UX-04", "UX-05", "UX-06", "UX-09", "SCREEN-12"),
+}
+MOTION_RULES = {
+    "scroll": ("SCREEN-08", "MOTION-01"),
+    "navigation": ("SCREEN-08", "MOTION-02"),
+    "shared-element": ("SCREEN-08", "MOTION-03"),
+    "cards": ("SCREEN-08", "MOTION-04"),
 }
 PLATFORM_SECTIONS = {
     "web": ("Web and hybrid surfaces",),
@@ -134,6 +140,8 @@ def main():
                         default=[], help="include a platform's applicable sections; repeat for hybrid layers")
     parser.add_argument("--rule", metavar="ID", action="append", default=[],
                         help="include an additional canonical block; repeat as needed")
+    parser.add_argument("--motion", choices=MOTION_RULES, action="append", default=[],
+                        help="include rules for an applicable motion pattern; repeat as needed")
     args = parser.parse_args()
     if args.stage and (args.mode not in ("create", "improve") or args.list):
         parser.error("--stage requires --mode create or --mode improve and cannot be used with --list")
@@ -141,7 +149,8 @@ def main():
     try:
         recipes = load_recipes()
         rules = load_rules()
-        for ids in (STAGE_RULES, *MODE_RULES.values(), *(value[1] for value in recipes.values())):
+        for ids in (STAGE_RULES, *MODE_RULES.values(), *MOTION_RULES.values(),
+                    *(value[1] for value in recipes.values())):
             unknown = set(ids) - rules.keys()
             if unknown:
                 raise ValueError(f"Unknown canonical rule mapping: {', '.join(sorted(unknown))}")
@@ -174,8 +183,8 @@ def main():
     if args.list:
         print("\n".join(recipes))
         return 0
-    if not (args.recipes or args.mode or args.platform or args.rule):
-        parser.error("provide a recipe, mode, platform or rule, or use --list")
+    if not (args.recipes or args.mode or args.platform or args.rule or args.motion):
+        parser.error("provide a recipe, mode, platform, rule or motion pattern, or use --list")
     for name in args.recipes:
         if name not in recipes:
             parser.error(f"unknown recipe {name!r}; use --list")
@@ -187,6 +196,8 @@ def main():
     selected_ids = [*MODE_RULES.get(args.mode, ()), *args.rule]
     if args.stage:
         selected_ids.extend(STAGE_RULES)
+    for pattern in args.motion:
+        selected_ids.extend(MOTION_RULES[pattern])
     for _, ids in selected_recipes.values():
         selected_ids.extend(ids)
     grouped_rules = defaultdict(list)

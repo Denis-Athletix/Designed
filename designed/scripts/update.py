@@ -175,7 +175,7 @@ def tree_files(payload):
             total += kind.st_size
             if total > MAX_PAYLOAD_SIZE:
                 raise ValueError("Payload is oversized")
-            if relative != MANIFEST:
+            if relative != MANIFEST and path.name != ".DS_Store":
                 entries[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
                 expected_dirs.update(path.parents)
     if directories - expected_dirs:

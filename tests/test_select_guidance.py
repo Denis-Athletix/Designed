@@ -65,6 +65,45 @@ class SelectGuidanceTest(unittest.TestCase):
         self.assertIn("### SYSTEM-04 —", result.stdout)
         self.assertNotIn("### SYSTEM-01 —", result.stdout)
 
+    def test_routes_motion_patterns_to_unique_rules(self):
+        for pattern, motion_rule in (
+            ("scroll", "MOTION-01"),
+            ("navigation", "MOTION-02"),
+            ("shared-element", "MOTION-03"),
+            ("cards", "MOTION-04"),
+        ):
+            with self.subTest(pattern=pattern):
+                result = self.select("--motion", pattern)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                rule_ids = re.findall(r"^### ([\w-]+) — ", result.stdout, re.MULTILINE)
+                self.assertEqual(rule_ids, ["SCREEN-08", motion_rule])
+                self.assertIn("## motion.md", result.stdout)
+
+    def test_motion_rules_follow_scope_across_create_improve_and_audit(self):
+        for mode in ("create", "improve", "audit"):
+            with self.subTest(mode=mode):
+                static = self.select("--mode", mode, "--platform", "web", "navigation")
+                self.assertEqual(static.returncode, 0, static.stderr)
+                self.assertNotIn("## motion.md", static.stdout)
+                result = self.select("--mode", mode, "--platform", "web", "navigation",
+                                     "--motion", "navigation", "--motion", "scroll",
+                                     "--motion", "navigation", "--rule", "MOTION-02")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for rule_id in ("SCREEN-08", "MOTION-01", "MOTION-02"):
+                    self.assertEqual(result.stdout.count(f"### {rule_id} — "), 1)
+                self.assertNotIn("### MOTION-03 — ", result.stdout)
+                self.assertNotIn("### MOTION-04 — ", result.stdout)
+
+    def test_motion_rules_use_canonical_fields_for_design_and_verification(self):
+        for stage, mode, field in (("designer", "create", "Do"), ("final", "improve", "Verify")):
+            with self.subTest(stage=stage):
+                result = self.select("--mode", mode, "--stage", stage, "--motion", "cards")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                motion_output = result.stdout.split("### MOTION-04 — ", 1)[1].split("\n## ", 1)[0]
+                fields = re.findall(r"^- \*\*(When|Avoid|Do|Verify)\*\* — ",
+                                    motion_output, re.MULTILINE)
+                self.assertEqual(fields, [field])
+
     def test_create_and_improve_include_core_d15_guards_without_a_recipe(self):
         for mode in ("create", "improve"):
             with self.subTest(mode=mode):
@@ -233,10 +272,11 @@ class SelectGuidanceTest(unittest.TestCase):
 
     def test_invalid_arguments_return_actionable_nonzero_error(self):
         for args, error in [
-            ((), "provide a recipe, mode, platform or rule"),
+            ((), "provide a recipe, mode, platform, rule or motion pattern"),
             (("missing",), "unknown recipe 'missing'"),
             (("--rule", "MISSING-99"), "unknown canonical rule 'MISSING-99'"),
             (("--platform", "unsupported"), "invalid choice"),
+            (("--motion", "unsupported"), "invalid choice"),
         ]:
             with self.subTest(args=args):
                 result = self.select(*args)

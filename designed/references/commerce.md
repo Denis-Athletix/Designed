@@ -8,8 +8,8 @@ Trace the applicable steps from product discovery to purchase and follow-up. Use
 
 - **When** — Shoppers browse or compare products in an image-led grid.
 - **Avoid** — Stacking a decorative wrapper around every image and metadata block when spacing already groups each listing. Avoid using hover as the only route to additional product information.
-- **Do** — Consider a shared page surface with clear gaps between listings. Align the name, current price, rating with its count, and key specs with the image edge. Include ratings and specs when available and useful for comparison. Retain a distinct container when it helps separate products or their controls. For hover, consider a subtle surface change or a useful second photo while keeping keyboard focus visible and material details accessible on touch.
-- **Verify** — Compare the grid at narrow and wide widths. Compare several listings, including missing ratings or specs. Check that each image, price, and decision detail is easy to associate with its product. Test hover, focus, and touch, including listings with no second photo.
+- **Do** — Consider a shared page surface with no per-product border when aligned images, metadata, and clear gaps already define each listing. Align the name, current price, rating with its count, and key specs with the image edge. Include ratings and specs when available and useful for comparison. Retain a distinct container when it helps separate products or their controls. For hover, consider a subtle surface change or a useful second photo while keeping keyboard focus visible and material details accessible on touch.
+- **Verify** — Compare the grid at narrow and wide widths. Compare several listings, including missing ratings or specs. Check that each image, price, and decision detail is easy to associate with its product. Test hover, focus, and touch, including listings with no second photo. With a borderless layout, verify that targets and keyboard focus still identify the intended product.
 
 ### CATALOG-02 — Quick view and add from the grid
 
@@ -40,8 +40,8 @@ Use [UX-02](ux.md#ux-02--decision-context-before-commitment) for material purcha
 
 - **When** — Trying a product behavior answers a purchase question that static copy or images leave open.
 - **Avoid** — Autoplay that takes over the page, a demo that surprises users with a real action or a demonstration accessible only through a gesture.
-- **Do** — Let users start, pause, reset and exit where applicable. Label simulated behavior and use sample data. Provide a usable alternative covering the same decision, such as a text walkthrough with annotated stills. Keep purchase details available while the demo loads or fails.
-- **Verify** — Try the demo with keyboard and touch. Pause or leave it midway. Check motion settings, blocked media, and whether the alternative answers the same purchase question.
+- **Do** — Let users start, pause, reset and exit where applicable. Start from a recognizable example and keep the changed input and resulting state visible together when they explain the behavior. Apply HOVER-01 if a card or option controls a preview in another region. Label simulated behavior and use sample data. Provide a usable alternative covering the same decision, such as a text walkthrough with annotated stills. Keep purchase details available while the demo loads or fails.
+- **Verify** — Try the demo with keyboard and touch. Change an input and identify the corresponding result. Pause or leave it midway and confirm that purchase details and selection remain available. Check motion settings, blocked media, and whether the alternative answers the same purchase question.
 
 ### PRODUCT-03 — Current price and substantiated savings
 
@@ -89,6 +89,13 @@ Use [UX-16](ux.md#ux-16--recommendations-that-fit-the-current-task) for compatib
 - **Do** — Use the same eligibility rules and calculation across the journey. State applicable conditions near the claim, including region, account tier, exclusions, units, currency, or time period where relevant. Show progress or the amount remaining when the threshold is known and reachable. Recalculate when relevant inputs change, such as cart items, quantities, discounts, region, or currency. Explain any loss of eligibility. Label estimates and say what input is needed when a value is unknown. Keep rounding consistent where precision serves the same purpose. If precision differs, ensure the display and outcome still agree about whether the threshold was met. For example, keep the same qualifying spend and cart currency from offer to checkout. Use the same export limit, definition of a counted export, and reset period on a plan card and a usage screen.
 - **Verify** — Trace the claim from first mention to outcome. Compare conditions, eligibility, units, currency, and values under the same inputs. When there is a threshold, cross it in both directions. Check values that round to the threshold and include excluded items or activity where applicable. Change applicable inputs such as discounts, region, currency, account, or reset period. Check that the interface labels unknowns and updates any progress indicator. Confirm that the applied benefit or enforced limit matches the claim. For a spend offer, also check the final total.
 
+### PROMO-02 — Optional rewards and signup offers
+
+- **When** — A store offers points, credit, or an incentive tied to email signup, enrollment, or checkout.
+- **Avoid** — Making the offer look required, silently applying rewards, requiring a gesture or game to claim them, or claiming success when eligibility or delivery is unconfirmed.
+- **Do** — State the value, conditions, and required signup or consent before users act. Distinguish joining, earning, and redeeming when they have different consequences. Offer a clearly named claim control that works with keyboard, touch, and assistive technology. Give users a clear way to decline or dismiss and continue their task. Confirm an outcome only when known. If a claim fails, explain the result and offer an available retry or exit. At checkout, show applied credit in the summary, update the payable total, and let users undo the choice before paying. Apply PROMO-01 to eligibility.
+- **Verify** — Claim and decline the offer using supported inputs and continue the original task. Simulate an ineligible or failed claim and check the visible and announced outcome. In a sandbox, apply and remove a checkout reward, then check the total and payment amount. Complete the purchase without the reward.
+
 ## Checkout and billing
 
 ### CHECKOUT-02 — Guest checkout and separate consent
@@ -102,8 +109,8 @@ Use [UX-16](ux.md#ux-16--recommendations-that-fit-the-current-task) for compatib
 
 - **When** — Shipping, promotions, taxes or add-ons can alter a purchase.
 - **Avoid** — A low headline price followed by undisclosed fees, stale delivery estimates or a pay button showing a different total.
-- **Do** — Show known charges early. Ask for the minimum information needed to estimate variable costs. Label estimates and update them when the destination or quantity changes. Keep the order summary accessible at payment. Make changed totals apparent before commitment. State the expected arrival date or date range as soon as the destination and shipping method allow it. Label estimates and make changes to availability or timing apparent alongside changes to cost.
-- **Verify** — Change the address, remove a discount and revise quantity. Compare line items, currency, final action and sandbox payment amount. Change delivery method or destination and check that the stated arrival and cost stay in agreement through payment.
+- **Do** — Show known charges early. Ask for the minimum information needed to estimate variable costs. Label estimates and update them when the destination or quantity changes. Keep the order summary accessible at payment. Place the current payable amount with currency in the final action or immediately beside it. Use a label that identifies the commitment, such as “Pay $42.00” or “Place order” beside the total. Show the amount due now and any material later or recurring charges separately. Make changed totals apparent before commitment. State the expected arrival date or date range as soon as the destination and shipping method allow it. Label estimates and make changes to availability or timing apparent alongside changes to cost.
+- **Verify** — Change the address, remove a discount and revise quantity. Compare line items, currency, the final action and its nearby amount, and the sandbox payment amount. Check that both the amount and action stay readable and associated with each other at narrow widths and enlarged text. Change delivery method or destination and check that the stated arrival and cost stay in agreement through payment.
 
 ### PAYMENT-01 — Card entry and express methods
 

@@ -10,6 +10,7 @@ const { captureDisclosureSiblings, collectGridSamples, compareGridSamples } = re
 const { collectTextContrast, compareThemeContrast, contrastRegressions } = require('./text-contrast.cjs')
 const { measureCarouselContrast, measureVideoContrast } = require('./carousel-contrast.cjs')
 const { validTaskGeometry, measureTaskGeometry } = require('./task-geometry.cjs')
+const { collectMotion, compareReducedMotion, measureTooltipTiming, scrollMotionEvidence } = require('./motion-evidence.cjs')
 
 const DEFAULT_SIZES = '320x640,768x1024,1280x800'
 const FIXTURE_ORIGIN = 'http://designed.invalid'
@@ -33,12 +34,14 @@ The command writes JSON to stdout and errors to stderr.
   --compare-with <file|URL>    Measure the second state at the same sizes and schemes
   --explore-states             Explore native states in a trusted local .html or .htm fixture
   --hover-selector <CSS>       Measure one target before and during hover in a trusted local HTML fixture
+  --tooltip-trigger <CSS>      Time a CSS tooltip on hover in a trusted local HTML fixture
+  --motion-check               Compare CSS motion preferences in a trusted local HTML fixture
   --executable <path>          Use an installed Chromium or Chrome binary
   -h, --help                   Show this help
 
 Local fixtures use an offline HTTP origin. Relative assets may load from
 the fixture's directory and its subdirectories. Remote pages use live networking.
-State exploration and hover measurement disable page JavaScript.
+State exploration, hover, tooltip and motion checks disable page JavaScript.
 State exploration cannot be combined with --compare-with.
 Playwright or playwright-core and a compatible browser must already be installed.
 `
@@ -49,6 +52,7 @@ function parse(args) {
   const known = new Set([
     'sizes', 'scheme', 'selector', 'min-target', 'limit', 'wait-for', 'executable',
     'primary-selector', 'compare-with', 'explore-states', 'hover-selector', 'task-geometry',
+    'tooltip-trigger', 'motion-check',
   ])
   const options = Object.create(null)
   let input
@@ -68,8 +72,8 @@ function parse(args) {
       }
       if (Object.hasOwn(options, name)) throw new RunnerError(`Use --${name} only once.`)
 
-      if (name === 'explore-states') {
-        if (equals >= 0) throw new RunnerError('Use --explore-states without a value.')
+      if (name === 'explore-states' || name === 'motion-check') {
+        if (equals >= 0) throw new RunnerError(`Use --${name} without a value.`)
         options[name] = true
         continue
       }
@@ -134,6 +138,17 @@ function parse(args) {
   if (hoverSelector && compareWith) {
     throw new RunnerError('--hover-selector cannot be combined with --compare-with.')
   }
+  const tooltipTrigger = options['tooltip-trigger']
+  const motionCheck = options['motion-check']
+  for (const [name, enabled] of [['tooltip-trigger', tooltipTrigger], ['motion-check', motionCheck]]) {
+    if (!enabled) continue
+    if (/^https?:/i.test(input.trimStart()) || !/\.html?$/i.test(input)) {
+      throw new RunnerError(`--${name} requires a local HTML fixture.`)
+    }
+    if (compareWith || explore) {
+      throw new RunnerError(`--${name} cannot be combined with --compare-with or --explore-states.`)
+    }
+  }
   if (Boolean(primarySelector) !== Boolean(compareWith)) {
     throw new RunnerError('Use --primary-selector and --compare-with together.')
   }
@@ -141,7 +156,7 @@ function parse(args) {
   return {
     input, sizes, schemes: scheme === 'both' ? ['light', 'dark'] : [scheme],
     probeOptions: { selector: options.selector, minTarget, limit, primarySelector },
-    compareWith, explore, hoverSelector, taskGeometry,
+    compareWith, explore, hoverSelector, taskGeometry, tooltipTrigger, motionCheck,
     compareAcrossWidths: new Set(sizes.map(({ width }) => width)).size > 1,
     waitFor: options['wait-for'],
     executablePath: options.executable && path.resolve(options.executable),
@@ -265,11 +280,12 @@ async function waitForFixtureLayout(page) {
 }
 
 async function measure(browser, source, options, viewport, scheme, expression, explorationExpression) {
-  const isolated = options.explore || options.hoverSelector
+  const isolated = options.explore || options.hoverSelector || options.tooltipTrigger || options.motionCheck
   const context = await attempt('Could not create the Chromium context.', () => browser.newContext({
     viewport,
     colorScheme: scheme,
     offline: Boolean(source.root),
+    ...(options.motionCheck && { reducedMotion: 'no-preference' }),
     serviceWorkers: source.root ? 'block' : 'allow',
     ...(isolated && { javaScriptEnabled: false, acceptDownloads: false }),
   }))
@@ -291,6 +307,10 @@ async function measure(browser, source, options, viewport, scheme, expression, e
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         return document.fonts.status === 'loaded'
       }), MEASUREMENT_TIMEOUT))
+    const motion = await withDeadline(page.evaluate(collectMotion, options.probeOptions), MEASUREMENT_TIMEOUT)
+      .catch(() => null)
+    const reducedMotion = options.motionCheck ?
+      await compareMotionPreference(page, options.probeOptions, motion) : unverified('motion-check-not-requested')
     const result = await attempt('The probe failed. The scope selector must be valid and match an element.', () =>
       withDeadline(page.evaluate(expression), MEASUREMENT_TIMEOUT))
     if (options.taskGeometry) {
@@ -299,6 +319,9 @@ async function measure(browser, source, options, viewport, scheme, expression, e
         .catch(() => unverified('task-geometry-measurement-unavailable'))
     }
     if (result.reviewSignals) {
+      result.reviewSignals.scrollDrivenAnimation = motion ? scrollMotionEvidence(motion) :
+        unverified('animation-snapshot-unavailable')
+      result.reviewSignals.reducedMotion = reducedMotion
       result.reviewSignals.videoOverlayContrast = await withDeadline(
         measureVideoContrast(page, options.probeOptions), MEASUREMENT_TIMEOUT)
         .catch(() => [{ status: 'unverified', reason: 'video-contrast-measurement-unavailable' }])
@@ -330,6 +353,12 @@ async function measure(browser, source, options, viewport, scheme, expression, e
       result.reviewSignals.hoverTargetDrift = hover.drift
       result.reviewSignals.siblingHoverContrastLoss = hover.contrast
     }
+    if (result.reviewSignals) {
+      result.reviewSignals.tooltipTiming = options.tooltipTrigger ?
+        await withDeadline(measureTooltipTiming(page, options.tooltipTrigger, options.probeOptions.selector),
+          MEASUREMENT_TIMEOUT).catch(() => unverified('tooltip-measurement-unavailable')) :
+        unverified('tooltip-trigger-not-requested')
+    }
     return {
       ...result,
       scheme,
@@ -344,6 +373,19 @@ async function measure(browser, source, options, viewport, scheme, expression, e
 }
 
 const unverified = reason => ({ status: 'unverified', reason })
+
+async function compareMotionPreference(page, probeOptions, normal) {
+  if (!normal) return unverified('animation-snapshot-unavailable')
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const reduced = await withDeadline(page.evaluate(collectMotion, probeOptions), MEASUREMENT_TIMEOUT)
+    return compareReducedMotion(normal, reduced)
+  } catch {
+    return unverified('reduced-motion-snapshot-unavailable')
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  }
+}
 const sameViewport = (initial, comparison) => ['width', 'height', 'scrollX', 'scrollY', 'devicePixelRatio'].every(key =>
   initial.viewport[key] === comparison.viewport[key])
 const round = number => Math.round(number * 100) / 100

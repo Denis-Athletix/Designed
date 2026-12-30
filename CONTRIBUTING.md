@@ -39,6 +39,14 @@ For changes to hierarchy checks, compare renders at a matched width, theme, and 
 
 The installation check uses npm to fetch the pinned skills CLI. It installs the current repository in a temporary project with an isolated home and compares the installed files for Codex and Claude Code. It does not run an AI model.
 
+For updater changes, use a checkout with the D24 release commit in its local Git history. Run the offline upgrade regression. It checks an installed copy, a Git checkout, and preservation of local edits.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 \
+  DESIGNED_TEST_D24_REF=a340e5226881d786113a43a1459dae3c90cfba36 \
+  python3 -m unittest discover -s tests -p test_update.py -v
+```
+
 For measurement tests, set up a virtual environment and install development dependencies.
 
 ```sh

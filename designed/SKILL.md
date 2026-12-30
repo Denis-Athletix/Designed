@@ -1,6 +1,6 @@
 ---
 name: designed
-description: Creates, improves, and audits website and app interfaces. Derives design direction, selects component recipes and design system rules, and verifies rendered responsive layouts and interaction states. Reviews UX, UI, accessibility, and Anti-Slop. Implements authorized changes and rechecks findings.
+description: Creates, improves, and audits website and app interfaces. Derives design direction, selects component recipes and design system rules, and verifies rendered responsive layouts, interaction states, and applicable motion. Reviews UX, UI, accessibility, and Anti-Slop. Implements authorized changes and rechecks findings.
 ---
 
 # Designed
@@ -29,7 +29,7 @@ Follow the task's explicit scope. Audit and Verify preserve the target's files, 
 ## Required preflight
 
 1. Identify the target, user task, workflow, and evidence limits. Run [Platform Detection](references/platforms.md#platform-detection).
-2. Identify the components, workflows and states in scope from the available evidence.
+2. Identify the components, workflows and states in scope from the brief and available evidence. For Create, Improve and Audit, route scroll-driven motion, morphing navigation, shared elements and stacked cards or animated carousels to [Motion Design](references/motion.md) when applicable. Keep general motion checks under SCREEN-08.
 3. Follow the [routing catalog](references/passes.md#preflight) and use [adaptive guidance](references/adaptive-guidance.md) to read matching recipes and rule blocks. For Create and Improve, run [Designer, Revision and Final visual review](references/design-stages.md), with automatic measurements when available. Run a separate persona journey for complex tasks and use the first render to determine whether an observed visual risk warrants an independent pre-revision critic. Select checks before evaluating or implementing the interface. For UI and UX work in scope, identify the decisive information, expected result, and material state transitions. For verification, start with the original rules and conditions.
 
 Start audit and verification reports with **Platform coverage**. Record what you inspected and which checks remain unverified. Mark coverage **Partial** if an in-scope surface, condition, or layer could not be tested. Browser fallback can support web findings and leaves native coverage unverified. For Create and Improve, verify [user-visible outcomes](references/create-improve.md#verify-observable-behavior) and run an [independent final visual review](references/design-stages.md#final-visual-review) of every in-scope screen and important state. Record each result separately, including when functionality passes.
@@ -58,7 +58,7 @@ For `quick`, `audit`, and `deep`, follow [Audit coverage and verification](refer
 
 ## Run the review
 
-Run [UI](references/passes.md#ui), [UX](references/passes.md#ux), and [Anti-Slop](references/passes.md#anti-slop) as distinct passes in the three audit modes. In focused modes, run only the passes and checks in scope. Record **Passed**, **Failed**, or **Unverified** for every applicable check. Ground each verdict in evidence for the specific condition and state what evidence is missing when needed.
+Run [UI](references/passes.md#ui), [UX](references/passes.md#ux), and [Anti-Slop](references/passes.md#anti-slop) as distinct passes in the three audit modes. For applicable motion, test the normal and reduced-motion paths with supported inputs and compare task outcomes. In focused modes, run only the passes and checks in scope. Record **Passed**, **Failed**, or **Unverified** for every applicable check. Ground each verdict in evidence for the specific condition and state what evidence is missing when needed.
 
 For every reviewed component in a new report, follow [Component evidence](references/passes.md#component-evidence). Record **Visible defect**, **Potential risk**, and **Runtime verification** separately.
 
